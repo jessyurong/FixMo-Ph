@@ -40,6 +40,7 @@ const CLOUD_TABLE: Record<SyncTableName, string> = {
   technicians: 'technicians',
   transactions: 'transactions',
   transactionItems: 'transaction_items',
+  preOrders: 'pre_orders',
   cashDrawerEntries: 'cash_drawer_entries',
   gcashDrawerEntries: 'gcash_drawer_entries',
   defectiveItems: 'defective_items',
@@ -57,6 +58,7 @@ const PULL_ORDER: SyncTableName[] = [
   'settings',
   'transactions',
   'transactionItems',
+  'preOrders',
   'defectiveItems',
   'backjobs',
   'cashDrawerEntries',
@@ -364,6 +366,26 @@ export function toCloudRow(
         saved_to_list: bool(row.savedToList) ?? false,
         notes: str(row.notes),
       };
+    case 'preOrders':
+      return {
+        ...base,
+        pre_order_number: str(row.preOrderNumber),
+        customer_name: str(row.customerName) || 'Walk-in',
+        customer_phone: str(row.customerPhone),
+        items: json(row.items ?? []),
+        total: num(row.total) ?? 0,
+        deposit: num(row.deposit) ?? 0,
+        balance: num(row.balance) ?? 0,
+        payment_method: str(row.paymentMethod),
+        expected_date: str(row.expectedDate),
+        status: str(row.status) || 'pre_ordered',
+        notes: str(row.notes),
+        fulfilled_at: str(row.fulfilledAt),
+        transaction_sync_id:
+          str(row.transactionSyncId) ||
+          (row.transactionId ? maps.transactionSyncById.get(row.transactionId) : null) ||
+          null,
+      };
     case 'cashDrawerEntries':
     case 'gcashDrawerEntries':
       return {
@@ -550,6 +572,32 @@ export function fromCloudRow(
         isCustom: row.is_custom === true,
         savedToList: row.saved_to_list === true,
         notes: str(row.notes) ?? undefined,
+      };
+    case 'preOrders':
+      return {
+        ...common,
+        preOrderNumber: str(row.pre_order_number) ?? undefined,
+        customerName: str(row.customer_name) ?? undefined,
+        customerPhone: str(row.customer_phone) ?? undefined,
+        items: Array.isArray(row.items) ? row.items : [],
+        total: num(row.total) ?? 0,
+        deposit: num(row.deposit) ?? 0,
+        balance: num(row.balance) ?? 0,
+        paymentMethod: str(row.payment_method) === 'gcash' ? 'gcash' : 'cash',
+        expectedDate: str(row.expected_date) ?? undefined,
+        status: str(row.status) === 'ready_for_pickup'
+          ? 'ready_for_pickup'
+          : str(row.status) === 'completed'
+            ? 'completed'
+            : str(row.status) === 'cancelled'
+              ? 'cancelled'
+              : 'pre_ordered',
+        notes: str(row.notes) ?? undefined,
+        fulfilledAt: str(row.fulfilled_at) ?? undefined,
+        transactionSyncId: str(row.transaction_sync_id) ?? undefined,
+        transactionId: row.transaction_sync_id
+          ? maps.transactionIdBySync.get(String(row.transaction_sync_id))
+          : undefined,
       };
     case 'cashDrawerEntries':
     case 'gcashDrawerEntries':

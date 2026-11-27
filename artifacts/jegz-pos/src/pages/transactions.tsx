@@ -26,6 +26,7 @@ import {
 } from "@/lib/tracking-config";
 import { useShopProfile, useGetSettings } from "@/lib/offline-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader, StatGroup, Stat } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,39 +56,40 @@ import {
   User2,
   Printer,
   ExternalLink,
+  Receipt,
 } from "lucide-react";
 
 type Period = "today" | "week" | "month" | "all";
 type StatusFilter = "all" | "open" | "pending" | "in_progress" | "waiting_for_parts" | "pre_ordered" | "ready_for_pickup" | "completed" | "cancelled";
 
-const STATUS_META: Record<string, { label: string; cls: string }> = {
-  pending: { label: "Pending", cls: "bg-amber-500 text-white" },
-  in_progress: { label: "In Progress", cls: "bg-blue-500 text-white" },
-  waiting_for_parts: { label: "Waiting for Parts", cls: "bg-violet-500 text-white" },
-  pre_ordered: { label: "Pre-ordered", cls: "bg-cyan-600 text-white" },
-  ready_for_pickup: { label: "Ready", cls: "bg-emerald-600 text-white" },
-  completed: { label: "Completed", cls: "bg-green-600 text-white" },
-  cancelled: { label: "Cancelled", cls: "bg-slate-500 text-white" },
+const STATUS_META: Record<string, { label: string; variant: "warning" | "info" | "success" | "secondary" | "outline" }> = {
+  pending: { label: "Pending", variant: "warning" },
+  in_progress: { label: "In Progress", variant: "info" },
+  waiting_for_parts: { label: "Waiting for Parts", variant: "outline" },
+  pre_ordered: { label: "Pre-ordered", variant: "outline" },
+  ready_for_pickup: { label: "Ready", variant: "info" },
+  completed: { label: "Completed", variant: "success" },
+  cancelled: { label: "Cancelled", variant: "secondary" },
 };
 
 function StatusBadge({ status }: { status: string }) {
   const meta = STATUS_META[status] || STATUS_META.pending;
-  return <Badge className={meta.cls}>{meta.label}</Badge>;
+  return <Badge variant={meta.variant}>{meta.label}</Badge>;
 }
 
-const REPAIR_STATUS_META: Record<RepairStatus, { label: string; cls: string }> = {
-  received: { label: "Received", cls: "bg-slate-500 text-white" },
-  diagnosing: { label: "Diagnosing", cls: "bg-blue-500 text-white" },
-  waiting_for_parts: { label: "Waiting for Parts", cls: "bg-violet-500 text-white" },
-  in_repair: { label: "In Repair", cls: "bg-amber-500 text-white" },
-  quality_check: { label: "Quality Check", cls: "bg-cyan-600 text-white" },
-  ready_for_pickup: { label: "Ready for Pickup", cls: "bg-emerald-600 text-white" },
+const REPAIR_STATUS_META: Record<RepairStatus, { label: string; variant: "warning" | "info" | "success" | "secondary" | "outline" }> = {
+  received: { label: "Received", variant: "secondary" },
+  diagnosing: { label: "Diagnosing", variant: "info" },
+  waiting_for_parts: { label: "Waiting for Parts", variant: "outline" },
+  in_repair: { label: "In Repair", variant: "warning" },
+  quality_check: { label: "Quality Check", variant: "outline" },
+  ready_for_pickup: { label: "Ready for Pickup", variant: "success" },
 };
 
 function RepairStatusBadge({ status }: { status: RepairStatus }) {
   const meta = REPAIR_STATUS_META[status] || REPAIR_STATUS_META.received;
   return (
-    <Badge className={meta.cls}>
+    <Badge variant={meta.variant}>
       <Wrench className="mr-1 h-3 w-3" />
       {meta.label}
     </Badge>
@@ -95,8 +97,8 @@ function RepairStatusBadge({ status }: { status: RepairStatus }) {
 }
 
 function PaymentBadge({ status, method }: { status?: JobPaymentStatus; method?: string }) {
-  if (status === "paid") return <Badge className="bg-green-600 text-white">{method?.toUpperCase() || "PAID"}</Badge>;
-  if (status === "partial") return <Badge className="bg-blue-600 text-white">PARTIAL</Badge>;
+  if (status === "paid") return <Badge variant="success">{method?.toUpperCase() || "PAID"}</Badge>;
+  if (status === "partial") return <Badge variant="info">PARTIAL</Badge>;
   return <Badge variant="outline">UNPAID</Badge>;
 }
 
@@ -343,133 +345,130 @@ const displayData = filtered || [];
   };
 
   return (
-    <div className="space-y-4 flex flex-col h-[calc(100vh-2rem)]">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Transaction History</h1>
-        <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)} className="w-full sm:w-auto">
-          <TabsList className="grid w-full grid-cols-4 lg:w-[400px]">
-            <TabsTrigger value="today">Today</TabsTrigger>
-            <TabsTrigger value="week">Week</TabsTrigger>
-            <TabsTrigger value="month">Month</TabsTrigger>
-            <TabsTrigger value="all">All</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-7.5rem)]">
+      <PageHeader
+        title="Transaction History"
+        description="Every job, payment, and repair status in one place."
+        actions={
+          <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
+            <TabsList className="grid w-full grid-cols-4 sm:w-[340px]">
+              <TabsTrigger value="today">Today</TabsTrigger>
+              <TabsTrigger value="week">Week</TabsTrigger>
+              <TabsTrigger value="month">Month</TabsTrigger>
+              <TabsTrigger value="all">All</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      />
 
       {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 shrink-0">
-          {[
-            { label: "Total Sales", value: formatCurrency(stats.totalSales), color: "text-primary" },
-            { label: "Total Profit", value: formatCurrency(stats.totalProfit), color: "text-green-500" },
-            { label: "Jobs Done", value: String(stats.count), color: "" },
-            { label: "Open Jobs", value: String(stats.pendingJobs ?? stats.pending ?? 0), color: "text-amber-600" },
-            { label: "Deposits Held", value: formatCurrency(stats.depositTotal ?? 0), color: "text-blue-500" },
-            { label: "Outstanding", value: formatCurrency(stats.outstandingTotal ?? 0), color: "text-red-500" },
-          ].map((s) => (
-            <Card key={s.label} className="bg-card">
-              <CardContent className="p-4 space-y-1">
-                <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">{s.label}</p>
-                <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+        <StatGroup columns={6} className="shrink-0">
+          <Stat label="Total Sales" value={formatCurrency(stats.totalSales)} tone="accent" />
+          <Stat label="Total Profit" value={formatCurrency(stats.totalProfit)} tone="success" />
+          <Stat label="Jobs Done" value={String(stats.count)} />
+          <Stat label="Open Jobs" value={String(stats.pendingJobs ?? stats.pending ?? 0)} tone="warning" />
+          <Stat label="Deposits Held" value={formatCurrency(stats.depositTotal ?? 0)} tone="info" />
+          <Stat label="Outstanding" value={formatCurrency(stats.outstandingTotal ?? 0)} tone="danger" />
+        </StatGroup>
       )}
 
-      <div className="flex gap-6 flex-1 min-h-0">
-        <Card className="flex-1 flex flex-col bg-card overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b flex flex-row flex-wrap items-center gap-3 space-y-0 shrink-0">
-            <div className="relative flex-1 min-w-[200px] max-w-md">
-              <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="flex min-h-0 flex-1 gap-4">
+        <Card className="flex h-[65vh] flex-col overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
+          <CardHeader className="flex shrink-0 flex-row flex-wrap items-center gap-2 space-y-0 border-b border-border/60 py-3">
+            <div className="relative min-w-[200px] flex-1 sm:max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 placeholder="Search by customer, phone, model, or job #..."
-                className="pl-8"
+                className="pl-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </div>
-            <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
-              <TabsList>
-                <TabsTrigger value="all">All</TabsTrigger>
-                <TabsTrigger value="open">Open</TabsTrigger>
-                <TabsTrigger value="pending">Pending</TabsTrigger>
-                <TabsTrigger value="ready_for_pickup">Ready</TabsTrigger>
-                <TabsTrigger value="completed">Completed</TabsTrigger>
-                <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
-              </TabsList>
-            </Tabs>
+            <div className="w-full overflow-x-auto sm:w-auto">
+              <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+                <TabsList>
+                  <TabsTrigger value="all">All</TabsTrigger>
+                  <TabsTrigger value="open">Open</TabsTrigger>
+                  <TabsTrigger value="pending">Pending</TabsTrigger>
+                  <TabsTrigger value="ready_for_pickup">Ready</TabsTrigger>
+                  <TabsTrigger value="completed">Completed</TabsTrigger>
+                  <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+                </TabsList>
+              </Tabs>
+            </div>
           </CardHeader>
-          <CardContent className="p-0 flex-1 overflow-hidden">
-            <ScrollArea className="h-full p-4">
-              <div className="space-y-3">
-                {isLoadingTx ? (
-                  <div className="text-center py-8">Loading...</div>
-                ) : displayData.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">No transactions found</div>
-                ) : (
-                  displayData.map((tx) => {
+          <CardContent className="min-h-0 flex-1 p-0">
+            <ScrollArea className="h-full">
+              {isLoadingTx ? (
+                <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
+              ) : displayData.length === 0 ? (
+                <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+                  <Receipt className="mb-3 h-8 w-8 text-muted-foreground/60" />
+                  <p className="text-sm font-medium">No transactions found</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Try a different period or status filter.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border/60">
+                  {displayData.map((tx) => {
                     const repairStatus = repairStatusFor(tx);
                     return (
-                    <Card
-                      key={tx.id}
-                      className={`overflow-hidden border-l-4 transition-colors ${
-                        tx.status === "pending" ? "border-l-amber-500"
-                          : tx.status === "in_progress" ? "border-l-blue-500"
-                            : tx.status === "ready_for_pickup" ? "border-l-emerald-500"
-                              : tx.status === "completed" ? "border-l-green-600"
-                                : tx.status === "cancelled" ? "border-l-slate-400"
-                                  : "border-l-violet-500"
-                      }`}
-                    >
-                      <div className="p-4">
-                        <div className="flex justify-between items-start mb-2">
-                          <div className="flex flex-wrap gap-2 items-center">
-                            <div className="font-bold text-lg">{tx.customerName || tx.customer || "Walk-in"}</div>
+                      <div key={tx.id} className="px-4 py-3.5 transition-colors hover:bg-muted/25">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-semibold text-foreground">
+                              {tx.customerName || tx.customer || "Walk-in"}
+                            </p>
                             {(tx.customerPhone || tx.unit) && (
-                              <Badge variant="outline" className="bg-muted text-xs">
-                                <Smartphone className="h-3 w-3 mr-1" />{tx.customerPhone || tx.unit}
-                              </Badge>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                <Smartphone className="h-3 w-3" />{tx.customerPhone || tx.unit}
+                              </span>
                             )}
                             {tx.phoneModel && (
-                              <Badge variant="outline" className="bg-muted text-xs">
-                                <Smartphone className="h-3 w-3 mr-1" />{tx.phoneModel}
-                              </Badge>
+                              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                                <Smartphone className="h-3 w-3" />{tx.phoneModel}
+                              </span>
                             )}
                             <StatusBadge status={tx.status} />
                             <RepairStatusBadge status={repairStatus} />
                             <PaymentBadge status={tx.paymentStatus} method={tx.paymentMethod} />
-                            {tx.hasPreOrder && <Badge className="bg-cyan-600 text-white text-xs">Pre-order</Badge>}
+                            {tx.hasPreOrder && <Badge variant="outline">Pre-order</Badge>}
                           </div>
                           <div className="text-right">
-                            <div className="font-bold text-xl text-primary">{formatCurrency(tx.total || 0)}</div>
+                            <p className="text-base font-semibold tabular-nums text-foreground">
+                              {formatCurrency(tx.total || 0)}
+                            </p>
                             {isCompletedTxn(tx) && (
-                              <div className="text-xs text-green-500 font-medium mt-1">Profit: {formatCurrency(tx.profit || 0)}</div>
+                              <p className="mt-0.5 text-xs text-success">
+                                Profit {formatCurrency(tx.profit || 0)}
+                              </p>
                             )}
                             {tx.paymentStatus === "partial" && tx.remainingBalance !== undefined && (
-                              <div className="text-xs text-red-500 font-medium mt-1">
-                                Bal: {formatCurrency(tx.remainingBalance)}
-                              </div>
+                              <p className="mt-0.5 text-xs text-destructive">
+                                Bal {formatCurrency(tx.remainingBalance)}
+                              </p>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground mb-3">
-                          <span className="flex items-center"><Clock className="h-3 w-3 mr-1" />{formatDate(tx.createdAt ?? "")}</span>
-                          <span className="flex items-center"><Wrench className="h-3 w-3 mr-1" />Tech: {tx.technicianName || "None"}</span>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                          <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatDate(tx.createdAt ?? "")}</span>
+                          <span className="flex items-center gap-1"><Wrench className="h-3 w-3" />{tx.technicianName || "No technician"}</span>
                           {tx.jobNumber && (
-                            <span className="font-mono text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full">
+                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
                               {tx.jobNumber}
                             </span>
                           )}
                           {tx.paymentStatus === "partial" && (
-                            <span className="flex items-center text-blue-600">
-                              <HandCoins className="h-3 w-3 mr-1" />Paid {formatCurrency(tx.amountPaid || 0)}
+                            <span className="flex items-center gap-1 text-info">
+                              <HandCoins className="h-3 w-3" />Paid {formatCurrency(tx.amountPaid || 0)}
                             </span>
                           )}
                         </div>
 
-                        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-border/70 bg-background/40 px-2.5 py-2">
-                          <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-2.5 py-1.5">
+                          <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
                             <Wrench className="h-3.5 w-3.5" />
                             Repair progress
                           </span>
@@ -479,7 +478,7 @@ const displayData = filtered || [];
                             disabled={updateRepairStatus.isPending}
                           >
                             <SelectTrigger
-                              className="h-8 w-full max-w-[210px] text-xs"
+                              className="h-7 w-full max-w-[200px] text-xs"
                               title="Update the technician repair progress"
                             >
                               <SelectValue />
@@ -493,22 +492,19 @@ const displayData = filtered || [];
                             </SelectContent>
                           </Select>
                           <span className="text-[11px] text-muted-foreground">
-                            Independent from the job status
+                            Tracked separately from job status
                           </span>
                         </div>
 
-                        <div className="bg-muted/30 rounded p-2 text-sm flex flex-wrap justify-between items-center gap-2">
-                          <div className="truncate flex-1 min-w-[140px]">
-                            <span className="font-semibold mr-2">Items:</span>
-                            {tx.items.map((i) => `${i.quantity}x ${i.name}${i.isPreOrder ? " (PO)" : ""}`).join(", ") || "—"}
-                          </div>
-                          <div className="flex items-center gap-1 shrink-0">
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <p className="min-w-[160px] flex-1 truncate text-xs text-muted-foreground">
+                            {tx.items.map((i) => `${i.quantity}x ${i.name}${i.isPreOrder ? " (PO)" : ""}`).join(", ") || "No items"}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-1">
                             {tx.status === "pending" && (
-                              <>
-                                <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => advanceStatus(tx, "in_progress")} disabled={updateStatus.isPending}>
-                                  <Clock3 className="h-3 w-3 mr-1" /> Start Job
-                                </Button>
-                              </>
+                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => advanceStatus(tx, "in_progress")} disabled={updateStatus.isPending}>
+                                <Clock3 className="h-3 w-3 mr-1" /> Start Job
+                              </Button>
                             )}
                             {tx.status === "in_progress" && (
                               <>
@@ -531,7 +527,7 @@ const displayData = filtered || [];
                               </Button>
                             )}
                             {tx.status === "ready_for_pickup" && (
-                              <Button size="sm" className="h-7 bg-green-600 hover:bg-green-700 text-white text-xs" onClick={() => openCompleteDialog(tx)} disabled={completeJob.isPending}>
+                              <Button size="sm" className="h-7 text-xs" onClick={() => openCompleteDialog(tx)} disabled={completeJob.isPending}>
                                 <CheckCircle2 className="h-3 w-3 mr-1" /> Complete
                               </Button>
                             )}
@@ -543,7 +539,7 @@ const displayData = filtered || [];
                                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDepositTx(tx)}>
                                   <HandCoins className="h-3 w-3 mr-1" /> Deposit
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-7 w-7 text-destructive p-0" onClick={() => handleCancel(tx)}>
+                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleCancel(tx)}>
                                   <XCircle className="h-4 w-4" />
                                 </Button>
                               </>
@@ -565,15 +561,15 @@ const displayData = filtered || [];
                               title="Copy the customer tracking link"
                               onClick={() => handleShareTrackingLink(tx)}
                             >
-                              <ExternalLink className="h-3 w-3 mr-1" /> Share Tracking Link
+                              <ExternalLink className="h-3 w-3 mr-1" /> Tracking
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7 w-7 p-0" onClick={() => setDetailsTx(tx)}>
+                            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" onClick={() => setDetailsTx(tx)}>
                               <Eye className="h-4 w-4" />
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
-                              className="h-7 w-7 text-destructive hover:bg-destructive/20"
+                              className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                               onClick={() => handleDelete(tx)}
                             >
                               <Trash2 className="h-4 w-4" />
@@ -581,42 +577,44 @@ const displayData = filtered || [];
                           </div>
                         </div>
                       </div>
-                    </Card>
                     );
-                  })
-                )}
-              </div>
+                  })}
+                </div>
+              )}
             </ScrollArea>
           </CardContent>
         </Card>
 
         {stats && (
-          <div className="w-72 shrink-0 hidden xl:flex flex-col gap-4 overflow-y-auto">
-            {[
-              { title: "Top Models", data: stats.topModels },
-              { title: "Top Services", data: stats.topServices },
-              { title: "Top Products", data: stats.topProducts },
-            ].map((section) => (
-              <Card key={section.title}>
-                <CardHeader className="py-3 px-4 border-b">
-                  <CardTitle className="text-sm font-bold text-muted-foreground uppercase">{section.title}</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <ul className="divide-y">
+          <Card className="hidden w-64 shrink-0 self-start xl:block">
+            <CardHeader className="border-b border-border/60 py-3">
+              <CardTitle className="text-sm">Period highlights</CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {[
+                { title: "Top Models", data: stats.topModels },
+                { title: "Top Services", data: stats.topServices },
+                { title: "Top Products", data: stats.topProducts },
+              ].map((section, index) => (
+                <div key={section.title} className={index > 0 ? "border-t border-border/60" : ""}>
+                  <p className="px-4 pb-1 pt-3 text-[11px] font-medium text-muted-foreground">
+                    {section.title}
+                  </p>
+                  <ul className="divide-y divide-border/50 pb-2">
                     {(section.data || []).map((m, i) => (
-                      <li key={i} className="flex justify-between px-4 py-2 text-sm">
-                        <span className="truncate mr-2 font-medium">{m.name}</span>
-                        <span className="font-bold text-primary">{m.count}</span>
+                      <li key={i} className="flex items-center justify-between gap-2 px-4 py-1.5 text-sm">
+                        <span className="truncate text-muted-foreground">{m.name}</span>
+                        <span className="shrink-0 font-medium tabular-nums text-foreground">{m.count}</span>
                       </li>
                     ))}
                     {(section.data || []).length === 0 && (
-                      <li className="px-4 py-4 text-center text-muted-foreground text-sm">No data</li>
+                      <li className="px-4 py-2 text-xs text-muted-foreground">No data</li>
                     )}
                   </ul>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
         )}
       </div>
 
@@ -625,7 +623,7 @@ const displayData = filtered || [];
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <CheckCircle2 className="h-5 w-5 text-green-500" />
+              <CheckCircle2 className="h-5 w-5 text-success" />
               Complete Job — Collect Payment
             </DialogTitle>
           </DialogHeader>
@@ -691,7 +689,7 @@ const displayData = filtered || [];
           <DialogFooter>
             <Button variant="outline" onClick={() => setCompleteTx(null)}>Cancel</Button>
             <Button
-              className="bg-green-600 hover:bg-green-700 gap-2"
+              className="gap-2"
               onClick={handleConfirmComplete}
               disabled={completeJob.isPending}
             >
@@ -707,7 +705,7 @@ const displayData = filtered || [];
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <HandCoins className="h-5 w-5 text-blue-500" />
+              <HandCoins className="h-5 w-5 text-info" />
               Record Deposit
             </DialogTitle>
           </DialogHeader>
@@ -722,7 +720,7 @@ const displayData = filtered || [];
                   <span>Paid so far</span><span className="font-semibold text-blue-600">{formatCurrency(depositTx.amountPaid || 0)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Remaining</span><span className="font-semibold text-red-500">{formatCurrency(depositTx.remainingBalance ?? 0)}</span>
+                  <span>Remaining</span><span className="font-semibold text-destructive">{formatCurrency(depositTx.remainingBalance ?? 0)}</span>
                 </div>
               </div>
               <div className="space-y-2">
@@ -822,7 +820,7 @@ const displayData = filtered || [];
               <div className="grid gap-1 text-sm">
                 <div className="flex justify-between"><span>Total</span><span className="font-bold">{formatCurrency(detailsTx.total || 0)}</span></div>
                 <div className="flex justify-between"><span>Amount paid</span><span>{formatCurrency(detailsTx.amountPaid || 0)}</span></div>
-                <div className="flex justify-between"><span>Remaining</span><span className={detailsTx.remainingBalance && detailsTx.remainingBalance > 0 ? "text-red-500 font-medium" : ""}>{formatCurrency(detailsTx.remainingBalance ?? 0)}</span></div>
+                <div className="flex justify-between"><span>Remaining</span><span className={detailsTx.remainingBalance && detailsTx.remainingBalance > 0 ? "text-destructive font-medium" : ""}>{formatCurrency(detailsTx.remainingBalance ?? 0)}</span></div>
                 {isCompletedTxn(detailsTx) && (
                   <div className="flex justify-between"><span>Profit</span><span className="text-green-600 font-medium">{formatCurrency(detailsTx.profit || 0)}</span></div>
                 )}

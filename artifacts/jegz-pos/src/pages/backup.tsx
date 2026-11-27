@@ -21,6 +21,7 @@ import {
 import { useStorageFolder } from "@/lib/storage-folder-context";
 import { formatDate, cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -58,8 +59,8 @@ function PreviewRow({ label, value }: { label: string; value: TablePreview }) {
     <li className="flex items-center justify-between gap-3">
       <span>{label}</span>
       <span className="text-muted-foreground">
-        <span className="font-medium text-amber-600">{value.existing}</span> existing/skipped ·{" "}
-        <span className="font-medium text-green-600">{value.new}</span> new/import
+        <span className="font-medium text-warning">{value.existing}</span> existing/skipped ·{" "}
+        <span className="font-medium text-success">{value.new}</span> new/import
       </span>
     </li>
   );
@@ -97,14 +98,14 @@ function PreviewBlock({ preview }: { preview: RestorePreview }) {
       </ul>
       <p className="flex items-center justify-between">
         <span>Settings / Shop Profile</span>
-        <span className="font-medium text-amber-600">
+        <span className="font-medium text-warning">
           {preview.settingsSkipped ? "Skipped during Merge: Yes" : "Nothing to skip"}
         </span>
       </p>
       <div className="space-y-1 border-t pt-2">
         <p className="flex items-center justify-between">
           <span>Total records to import</span>
-          <strong className="text-green-600">{preview.totals.toImport}</strong>
+          <strong className="text-success">{preview.totals.toImport}</strong>
         </p>
         <p className="flex items-center justify-between">
           <span>Total existing records preserved</span>
@@ -132,7 +133,7 @@ function RestoreSummary({ result }: { result: RestoreResult }) {
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Imported</p>
-          <p className="text-2xl font-bold text-green-600">{result.itemsImported}</p>
+          <p className="text-2xl font-bold text-success">{result.itemsImported}</p>
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Existing / skipped</p>
@@ -140,7 +141,7 @@ function RestoreSummary({ result }: { result: RestoreResult }) {
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Errors</p>
-          <p className="text-2xl font-bold text-red-600">{result.errors}</p>
+          <p className="text-2xl font-bold text-destructive">{result.errors}</p>
         </div>
       </div>
 
@@ -156,7 +157,7 @@ function RestoreSummary({ result }: { result: RestoreResult }) {
               <li key={t} className="flex items-center justify-between text-xs">
                 <span className="capitalize">{t}</span>
                 <span className="text-muted-foreground">
-                  <span className="font-medium text-green-600">{result.importedByTable[t] || 0}</span> imported
+                  <span className="font-medium text-success">{result.importedByTable[t] || 0}</span> imported
                   {result.skippedByTable[t] ? ` · ${result.skippedByTable[t]} skipped` : ""}
                 </span>
               </li>
@@ -166,7 +167,7 @@ function RestoreSummary({ result }: { result: RestoreResult }) {
       </div>
 
       {result.settingsSkipped > 0 && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+        <p className="rounded-lg border border-warning/25 bg-warning/10 p-3 text-xs">
           The backup's shop profile and settings were skipped to preserve this device's current settings.
         </p>
       )}
@@ -194,23 +195,23 @@ function LegacyPreviewBlock({ preview }: { preview: LegacyMigrationPreview }) {
         <ul className="space-y-1">
           <li className="flex items-center justify-between gap-3">
             <span>Products</span>
-            <span className="font-medium text-green-600">+{preview.expectedImport.products}</span>
+            <span className="font-medium text-success">+{preview.expectedImport.products}</span>
           </li>
           <li className="flex items-center justify-between gap-3">
             <span>Services</span>
-            <span className="font-medium text-green-600">+{preview.expectedImport.services}</span>
+            <span className="font-medium text-success">+{preview.expectedImport.services}</span>
           </li>
           <li className="flex items-center justify-between gap-3">
             <span>Technicians</span>
-            <span className="font-medium text-green-600">+{preview.expectedImport.technicians}</span>
+            <span className="font-medium text-success">+{preview.expectedImport.technicians}</span>
           </li>
           <li className="flex items-center justify-between gap-3">
             <span>Transactions</span>
-            <span className="font-medium text-green-600">+{preview.expectedImport.transactions}</span>
+            <span className="font-medium text-success">+{preview.expectedImport.transactions}</span>
           </li>
           <li className="flex items-center justify-between gap-3">
             <span>Transaction Items</span>
-            <span className="font-medium text-green-600">+{preview.expectedImport.transactionItems}</span>
+            <span className="font-medium text-success">+{preview.expectedImport.transactionItems}</span>
           </li>
         </ul>
       </div>
@@ -220,17 +221,17 @@ function LegacyPreviewBlock({ preview }: { preview: LegacyMigrationPreview }) {
         <ul className="space-y-1">
           <li className="flex items-center justify-between gap-3">
             <span>Products / Services / Technicians</span>
-            <span className="font-medium text-amber-600">
+            <span className="font-medium text-warning">
               {preview.skippedDuplicates.products + preview.skippedDuplicates.services + preview.skippedDuplicates.technicians}
             </span>
           </li>
           <li className="flex items-center justify-between gap-3">
             <span>Transactions</span>
-            <span className="font-medium text-amber-600">{preview.skippedDuplicates.transactions}</span>
+            <span className="font-medium text-warning">{preview.skippedDuplicates.transactions}</span>
           </li>
           <li className="flex items-center justify-between gap-3">
             <span>Transaction Items</span>
-            <span className="font-medium text-amber-600">{preview.skippedDuplicates.transactionItems}</span>
+            <span className="font-medium text-warning">{preview.skippedDuplicates.transactionItems}</span>
           </li>
         </ul>
       </div>
@@ -238,28 +239,28 @@ function LegacyPreviewBlock({ preview }: { preview: LegacyMigrationPreview }) {
       <div className="space-y-1 border-t pt-2">
         <p className="flex items-center justify-between">
           <span>Cash Drawer Entries</span>
-          <span className="font-medium text-amber-600">{preview.counts.cashDrawerEntries} (skipped)</span>
+          <span className="font-medium text-warning">{preview.counts.cashDrawerEntries} (skipped)</span>
         </p>
         <p className="flex items-center justify-between">
           <span>GCash Drawer Entries</span>
-          <span className="font-medium text-amber-600">{preview.counts.gcashDrawerEntries} (skipped)</span>
+          <span className="font-medium text-warning">{preview.counts.gcashDrawerEntries} (skipped)</span>
         </p>
         <p className="flex items-center justify-between">
           <span>Shop Settings</span>
-          <span className="font-medium text-amber-600">
+          <span className="font-medium text-warning">
             {preview.settingsFound ? "Found (will not overwrite)" : "Not found"}
           </span>
         </p>
         <p className="flex items-center justify-between">
           <span>Unresolved references</span>
-          <span className={preview.unresolvedReferences > 0 ? "font-medium text-amber-600" : "text-muted-foreground"}>
+          <span className={preview.unresolvedReferences > 0 ? "font-medium text-warning" : "text-muted-foreground"}>
             {preview.unresolvedReferences}
           </span>
         </p>
       </div>
 
       {preview.unresolvedReferences > 0 && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2">
+        <p className="rounded-lg border border-warning/25 bg-warning/10 p-2">
           Some line items reference catalog entries not present in this backup. Their historical name/price/cost are
           still preserved.
         </p>
@@ -278,7 +279,7 @@ function LegacyImportResult({ result }: { result: MigrationResult }) {
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Imported</p>
-          <p className="text-2xl font-bold text-green-600">{result.itemsImported}</p>
+          <p className="text-2xl font-bold text-success">{result.itemsImported}</p>
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Skipped</p>
@@ -286,7 +287,7 @@ function LegacyImportResult({ result }: { result: MigrationResult }) {
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Errors</p>
-          <p className="text-2xl font-bold text-red-600">{result.errors}</p>
+          <p className="text-2xl font-bold text-destructive">{result.errors}</p>
         </div>
       </div>
       <div className="rounded-lg border bg-muted/30 p-3">
@@ -298,7 +299,7 @@ function LegacyImportResult({ result }: { result: MigrationResult }) {
             <li key={t} className="flex items-center justify-between text-xs">
               <span className="capitalize">{t.replace(/([A-Z])/g, ' $1').trim()}</span>
               <span className="text-muted-foreground">
-                <span className="font-medium text-green-600">{result.importedByTable[t] || 0}</span> imported
+                <span className="font-medium text-success">{result.importedByTable[t] || 0}</span> imported
                 {result.skippedByTable[t] ? ` · ${result.skippedByTable[t]} skipped` : ""}
               </span>
             </li>
@@ -306,12 +307,12 @@ function LegacyImportResult({ result }: { result: MigrationResult }) {
         </ul>
       </div>
       {result.settingsSkipped > 0 && (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+        <p className="rounded-lg border border-warning/25 bg-warning/10 p-3 text-xs">
           Shop settings were not overwritten to preserve this device's current configuration.
         </p>
       )}
       {(result.skippedByTable.cashDrawerEntries || result.skippedByTable.gcashDrawerEntries) ? (
-        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+        <p className="rounded-lg border border-warning/25 bg-warning/10 p-3 text-xs">
           Historical drawer entries were skipped to protect the current cash/GCash balance.
         </p>
       ) : null}
@@ -570,7 +571,7 @@ export default function BackupPage() {
     return (
       <div className="mx-auto max-w-md space-y-4 pt-16 text-center">
         <ShieldCheck className="mx-auto h-10 w-10 text-muted-foreground" />
-        <h1 className="text-xl font-bold">Restricted area</h1>
+        <h1 className="text-xl font-semibold tracking-tight">Restricted area</h1>
         <p className="text-sm text-muted-foreground">
           This recovery page is available to administrators only.
         </p>
@@ -586,8 +587,8 @@ export default function BackupPage() {
     return (
       <div className="mx-auto max-w-md space-y-6 pt-16">
         <div className="text-center">
-          <DatabaseBackup className="mx-auto h-10 w-10 text-primary" />
-          <h1 className="mt-2 text-xl font-bold">Backup &amp; Restore</h1>
+          <DatabaseBackup className="mx-auto h-10 w-10 text-muted-foreground" />
+          <h1 className="mt-2 text-xl font-semibold tracking-tight">Backup &amp; Restore</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             Hidden recovery page — not shown in the sidebar for security.
             Confirm your admin password to continue.
@@ -628,33 +629,30 @@ export default function BackupPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight text-primary">
-          <DatabaseBackup className="h-6 w-6" />
-          Backup &amp; Restore
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Protect your FixMo PH data by creating local backups. Everything stays on this device — no cloud, no servers.
-        </p>
-      </div>
+      <PageHeader
+        title="Backup & Restore"
+        eyebrow="Local data safety"
+        icon={DatabaseBackup}
+        description="Protect your FixMo PH data with local backups. Everything stays on this device — no cloud, no servers."
+      />
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* BACKUP */}
-        <Card className="flex flex-col bg-card">
+        <Card className="flex flex-col">
           <CardHeader className="border-b">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Download className="h-4 w-4 text-primary" />
+              <Download className="h-4 w-4 text-muted-foreground" />
               Backup
             </CardTitle>
             <CardDescription>Create a local, offline copy of your POS data at any time.</CardDescription>
           </CardHeader>
           <CardContent className="flex-1 space-y-4 p-5">
             <div className="rounded-lg border bg-muted/30 p-4">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Current Backup Status</p>
+              <p className="text-xs font-medium text-muted-foreground">Current backup status</p>
               <p className="mt-1 text-sm">
                 {lastBackup ? (
                   <span className="flex items-center gap-1.5">
-                    <ShieldCheck className="h-4 w-4 shrink-0 text-green-600" />
+                    <ShieldCheck className="h-4 w-4 shrink-0 text-success" />
                     Last backup: <strong>{formatDate(lastBackup)}</strong>
                   </span>
                 ) : (
@@ -674,7 +672,7 @@ export default function BackupPage() {
                   Backups will be saved to <strong>{storage.folder.name}/Backups/</strong>.
                 </p>
               ) : storage.folder ? (
-                <p className="flex items-center gap-1.5 text-amber-600">
+                <p className="flex items-center gap-1.5 text-warning">
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                   {storage.folder.name} is linked but access is{" "}
                   {storage.folder.permission === "denied" ? "denied" : "not yet approved"} — backups will download until
@@ -700,10 +698,10 @@ export default function BackupPage() {
         </Card>
 
         {/* RESTORE */}
-        <Card className="flex flex-col bg-card">
+        <Card className="flex flex-col">
           <CardHeader className="border-b">
             <CardTitle className="flex items-center gap-2 text-base">
-              <Upload className="h-4 w-4 text-primary" />
+              <Upload className="h-4 w-4 text-muted-foreground" />
               Restore
             </CardTitle>
             <CardDescription>Merge a backup into this device's data, or fully restore it.</CardDescription>
@@ -711,7 +709,7 @@ export default function BackupPage() {
           <CardContent className="flex-1 space-y-4 p-5">
             <div className="rounded-lg border bg-muted/30 p-4 text-sm">
               <p className="flex items-start gap-2">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-primary mt-0.5" />
+                <ShieldCheck className="h-4 w-4 shrink-0 text-muted-foreground mt-0.5" />
                 <span>
                   <strong>Merge / Import (recommended)</strong> adds records from the backup that don't already exist on
                   this device and never touches existing data. A safety backup of your current data is downloaded
@@ -719,7 +717,7 @@ export default function BackupPage() {
                 </span>
               </p>
               <p className="mt-2 flex items-start gap-2">
-                <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                <AlertTriangle className="h-4 w-4 shrink-0 text-warning mt-0.5" />
                 <span>
                   <strong>Replace All Data</strong> erases all current local data first, then restores the backup in its
                   place. Only use it with a trusted backup.
@@ -771,7 +769,7 @@ export default function BackupPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <AlertTriangle className="h-5 w-5 text-amber-600" />
+              <AlertTriangle className="h-5 w-5 text-warning" />
               Restore this backup?
             </DialogTitle>
             <DialogDescription>Choose how to import this backup into this device.</DialogDescription>
@@ -883,12 +881,12 @@ export default function BackupPage() {
                 <DialogTitle className="flex items-center gap-2">
                   {restoreResult.success ? (
                     <>
-                      <CheckCircle2 className="h-5 w-5 text-green-600" />
+                      <CheckCircle2 className="h-5 w-5 text-success" />
                       {restoreResult.mode === "merge" ? "Backup merged" : "Backup restored"}
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-5 w-5 text-red-600" />
+                      <XCircle className="h-5 w-5 text-destructive" />
                       Restore failed
                     </>
                   )}
@@ -918,7 +916,7 @@ export default function BackupPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <FileSearch className="h-5 w-5 text-primary" />
+              <FileSearch className="h-5 w-5 text-muted-foreground" />
               Import Legacy Replit Backup?
             </DialogTitle>
             <DialogDescription>
@@ -937,9 +935,9 @@ export default function BackupPage() {
               {legacyPreview && <LegacyPreviewBlock preview={legacyPreview} />}
               {!legacyPreview && <LegacyPreviewBlock preview={pendingLegacy.data} />}
 
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs">
+              <div className="rounded-lg border border-warning/25 bg-warning/10 p-3 text-xs">
                 <p className="flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-warning mt-0.5" />
                   <span>
                     Historical drawer entries will be skipped to protect your current cash/GCash balance. Your shop
                     settings will not be overwritten. A safety backup is downloaded first.
@@ -968,12 +966,12 @@ export default function BackupPage() {
                 <DialogTitle className="flex items-center gap-2">
                   {legacyResult.success ? (
                     <>
-                      <CheckCircle2 className="h-5 w-5 text-green-600" />
+                      <CheckCircle2 className="h-5 w-5 text-success" />
                       Legacy data imported
                     </>
                   ) : (
                     <>
-                      <XCircle className="h-5 w-5 text-red-600" />
+                      <XCircle className="h-5 w-5 text-destructive" />
                       Migration failed
                     </>
                   )}

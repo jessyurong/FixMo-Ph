@@ -10,6 +10,7 @@ import {
 } from "@/lib/offline-api";
 import { formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -112,84 +113,90 @@ export default function BackjobsPage() {
     }
   };
 
+  const statusVariant = (status: string) =>
+    status === "done" || status === "completed"
+      ? "success"
+      : status === "in_progress" || status === "in-progress"
+        ? "info"
+        : "warning";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shrink-0">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Backjob Tracker</h1>
-        
-        <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)} className="w-full sm:w-auto">
-          <TabsList>
-            <TabsTrigger value="all">All</TabsTrigger>
-            <TabsTrigger value="pending">Pending</TabsTrigger>
-            <TabsTrigger value="in_progress">In Progress</TabsTrigger>
-            <TabsTrigger value="done">Done</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        
-        <Button onClick={() => setModalOpen(true)} variant="destructive" className="gap-2">
-          <ShieldAlert className="h-4 w-4" /> Log Backjob
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Backjob Tracker"
+        description="Returning repairs under warranty, with the original technician and cause."
+        actions={
+          <>
+            <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="pending">Pending</TabsTrigger>
+                <TabsTrigger value="in_progress">In Progress</TabsTrigger>
+                <TabsTrigger value="done">Done</TabsTrigger>
+              </TabsList>
+            </Tabs>
+            <Button onClick={() => setModalOpen(true)} className="gap-2">
+              <ShieldAlert className="h-4 w-4" /> Log Backjob
+            </Button>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {isLoading ? (
-          <div className="col-span-full text-center py-8">Loading...</div>
-        ) : backjobs.length === 0 ? (
-          <div className="col-span-full text-center py-8 text-muted-foreground">No backjobs found</div>
-        ) : (
-          backjobs.map((job) => (
-            <Card key={job.id} className="flex flex-col bg-card overflow-hidden border-border hover:border-primary/50 transition-colors">
-              <div className="p-4 flex-1">
-                <div className="flex justify-between items-start mb-3">
-                  <Badge variant={job.status === 'done' || job.status === 'completed' ? 'default' : (job.status === 'in_progress' || job.status === 'in-progress') ? 'secondary' : 'outline'}
-                         className={job.status === 'done' || job.status === 'completed' ? 'bg-green-600 hover:bg-green-700' : (job.status === 'in_progress' || job.status === 'in-progress') ? 'bg-blue-600 text-white' : ''}>
-                    {job.status.replace('_', ' ').toUpperCase()}
-                  </Badge>
-                  <Button variant="ghost" size="icon" className="h-6 w-6 text-muted-foreground hover:text-destructive" onClick={() => job.id && handleDelete(job.id)}>
-                    <Trash2 className="h-3 w-3" />
-                  </Button>
-                </div>
-                
-                <h3 className="font-bold text-lg leading-tight">{job.customer}</h3>
-                <p className="text-sm font-medium text-muted-foreground mb-4">{job.unit}</p>
-                
-                <div className="bg-muted/30 rounded-md p-3 mb-4 space-y-2 text-sm">
-                  <div>
-                    <span className="font-semibold text-xs uppercase tracking-wider text-muted-foreground block mb-1">Issue reported:</span>
-                    {String(job.issue || '')}
+      <Card>
+        <CardHeader className="border-b border-border/60 pb-4">
+          <CardTitle className="text-base">
+            {statusFilter === "all" ? "All backjobs" : `${statusFilter.replace("_", " ")} backjobs`}
+            <span className="ml-2 text-sm font-normal text-muted-foreground">{backjobs.length}</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
+          ) : backjobs.length === 0 ? (
+            <div className="py-12 text-center text-sm text-muted-foreground">No backjobs found</div>
+          ) : (
+            <div className="divide-y divide-border/60">
+              {backjobs.map((job) => (
+                <div key={job.id} className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-muted/25 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={statusVariant(job.status)} className="capitalize">
+                        {job.status.replace("_", " ")}
+                      </Badge>
+                      <span className="text-sm font-medium text-foreground">{job.customer}</span>
+                      <span className="text-sm text-muted-foreground">· {job.unit}</span>
+                    </div>
+                    <p className="mt-1 text-sm text-foreground">{String(job.issue || "")}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      <span className="flex items-center gap-1">
+                        <Wrench className="h-3 w-3" />
+                        {String(job.technicianName || "No technician")}
+                      </span>
+                      <span>Original: {formatDate(String(job.originalRepairDate || "")).split(",")[0]}</span>
+                      <Badge variant={job.withinWarranty ? "success" : "destructive"}>
+                        {job.withinWarranty ? "Within warranty" : "Out of warranty"}
+                      </Badge>
+                      <Badge variant="outline">
+                        {job.cause === "human_error" ? "Human error" : "Warranty / defect"}
+                      </Badge>
+                    </div>
                   </div>
-                  <div className="pt-2 mt-2 border-t border-border flex items-center text-muted-foreground">
-                    <Wrench className="h-3 w-3 mr-1" />
-                    <span className="text-xs">Original Tech: <span className="font-medium text-foreground">{String(job.technicianName || '')}</span></span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {job.status !== "done" && job.status !== "completed" && (
+                      <Button size="sm" variant="outline" className="h-7 gap-1 text-xs" onClick={() => job.id && handleStatusAdvance(job.id, job.status)}>
+                        {job.status === "pending" ? "Start Repair" : "Mark Done"} <ArrowRight className="h-3 w-3" />
+                      </Button>
+                    )}
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => job.id && handleDelete(job.id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
-
-                <div className="flex flex-wrap gap-2 mt-auto">
-                  {job.withinWarranty ? (
-                    <Badge variant="outline" className="bg-green-500/10 text-green-500 border-green-500/20 text-xs">Within Warranty</Badge>
-                  ) : (
-                    <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20 text-xs">Out of Warranty</Badge>
-                  )}
-                  
-                  <Badge variant="outline" className="text-xs">
-                    {job.cause === 'human_error' ? 'Human Error' : 'Warranty/Defect'}
-                  </Badge>
-                </div>
-              </div>
-              
-              <div className="p-3 bg-muted/20 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                <span>Original: {formatDate(String(job.originalRepairDate || '')).split(',')[0]}</span>
-                
-                {job.status !== 'done' && job.status !== 'completed' && (
-                  <Button size="sm" className="h-7 text-xs" onClick={() => job.id && handleStatusAdvance(job.id, job.status)}>
-                    {job.status === 'pending' ? 'Start Repair' : 'Mark Done'} <ArrowRight className="h-3 w-3 ml-1" />
-                  </Button>
-                )}
-              </div>
-            </Card>
-          ))
-        )}
-      </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
@@ -231,7 +238,7 @@ export default function BackjobsPage() {
                 <div className="text-xs mt-1">
                   {formData.originalRepairDate && (
                     isWithinWarranty(formData.originalRepairDate) 
-                      ? <span className="text-green-500 font-medium">✓ Within 7-day warranty</span>
+                      ? <span className="font-medium text-success">✓ Within 7-day warranty</span>
                       : <span className="text-destructive font-medium">✗ Out of warranty</span>
                   )}
                 </div>

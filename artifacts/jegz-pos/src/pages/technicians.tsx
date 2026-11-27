@@ -7,6 +7,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,19 +56,22 @@ export default function TechniciansPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Technicians</h1>
-        <Button onClick={() => setModalOpen(true)} className="gap-2">
-          <Plus className="h-4 w-4" /> Add Technician
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Technicians"
+        description="Team roster and repair performance."
+        actions={
+          <Button onClick={() => setModalOpen(true)} className="gap-2">
+            <Plus className="h-4 w-4" /> Add Technician
+          </Button>
+        }
+      />
 
       <Card>
-        <CardHeader>
-          <CardTitle>Team Roster</CardTitle>
+        <CardHeader className="border-b border-border/60 pb-4">
+          <CardTitle className="text-base">Team Roster</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -81,21 +85,23 @@ export default function TechniciansPage() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
               ) : technicians.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8">No technicians found</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No technicians found</TableCell></TableRow>
               ) : (
                 technicians.map((tech) => (
                   <TableRow key={tech.id}>
                     <TableCell>
-                      <UserCircle className="h-8 w-8 text-muted-foreground" />
+                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                        <UserCircle className="h-5 w-5" />
+                      </div>
                     </TableCell>
-                    <TableCell className="font-medium text-base">{tech.name}</TableCell>
+                    <TableCell className="font-medium">{tech.name}</TableCell>
                     <TableCell className="text-muted-foreground">{tech.role}</TableCell>
-                    <TableCell className="text-center font-bold">{tech.jobsDone}</TableCell>
-                    <TableCell className="text-right font-semibold text-primary">{formatCurrency(tech.totalSales ?? 0)}</TableCell>
+                    <TableCell className="text-center font-medium">{tech.jobsDone}</TableCell>
+                    <TableCell className="text-right font-semibold text-foreground">{formatCurrency(tech.totalSales ?? 0)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/20" onClick={() => handleDelete(tech.id)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(tech.id)}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>

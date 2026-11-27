@@ -86,6 +86,7 @@ export const SYNC_TABLE_NAMES = [
   'technicians',
   'transactions',
   'transactionItems',
+  'preOrders',
   'cashDrawerEntries',
   'gcashDrawerEntries',
   'defectiveItems',
@@ -280,6 +281,71 @@ export interface Transaction {
   createdAt?: string;
   updatedAt?: string;
 }
+
+/** Status lifecycle for a standalone pre-order record. */
+export const PRE_ORDER_STATUSES = [
+  'pre_ordered',
+  'ready_for_pickup',
+  'completed',
+  'cancelled',
+] as const;
+
+export type PreOrderStatus = typeof PRE_ORDER_STATUSES[number];
+
+export interface PreOrderItem {
+  type: 'product' | 'service';
+  refId?: number;
+  name: string;
+  quantity: number;
+  basePrice: number;
+  markupPercentage: number;
+  markupAmount: number;
+  price: number;
+  subtotal: number;
+  isCustom?: boolean;
+  notes?: string;
+}
+
+/** Standalone pre-order record — intentionally not a repair job or a sale. */
+export interface PreOrder {
+  id: number;
+  syncId?: string;
+  deletedAt?: string;
+  preOrderNumber?: string;
+  customerName?: string;
+  customerPhone?: string;
+  items: PreOrderItem[];
+  total: number;
+  deposit: number;
+  balance: number;
+  paymentMethod?: 'cash' | 'gcash';
+  expectedDate?: string;
+  status: PreOrderStatus;
+  notes?: string;
+  fulfilledAt?: string;
+  transactionId?: number;
+  transactionSyncId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  [key: string]: unknown;
+}
+
+export type NewPreOrder = {
+  preOrderNumber?: string;
+  customerName?: string;
+  customerPhone?: string;
+  items: PreOrderItem[];
+  total: number;
+  deposit: number;
+  balance: number;
+  paymentMethod?: 'cash' | 'gcash';
+  expectedDate?: string;
+  status?: PreOrderStatus;
+  notes?: string;
+  fulfilledAt?: string;
+  transactionId?: number;
+  transactionSyncId?: string;
+};
 
 export interface DefectiveItem {
   id: number;

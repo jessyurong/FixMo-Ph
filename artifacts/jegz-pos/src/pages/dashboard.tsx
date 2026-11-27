@@ -24,6 +24,7 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
+import { PageHeader, StatGroup, Stat } from "@/components/page";
 import {
   AlertTriangle,
   Banknote,
@@ -52,11 +53,11 @@ import {
 
 type Period = "today" | "week" | "month" | "year";
 
-const AMBER = "#f59e0b";
-const GREEN = "#22c55e";
-const BLUE = "#3b82f6";
-const SLATE = "#334155";
-const MUTED = "#94a3b8";
+const AMBER = "hsl(var(--primary))";
+const GREEN = "hsl(var(--success))";
+const BLUE = "hsl(var(--info))";
+const SLATE = "hsl(var(--border))";
+const MUTED = "hsl(var(--muted-foreground))";
 
 const PIE_COLORS = [AMBER, BLUE];
 
@@ -78,7 +79,7 @@ function ChartTooltip({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-lg text-sm">
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg">
       {label && (
         <p className="mb-1 font-semibold text-foreground">
           {label}
@@ -145,7 +146,7 @@ function CandleShape(props: {
   const { x = 0, y = 0, width = 0, height = 0, payload } = props;
   if (!payload) return null;
   const up = payload.close >= payload.open;
-  const color = up ? "#22c55e" : "#ef4444";
+  const color = up ? "hsl(var(--success))" : "hsl(var(--destructive))";
   const bodyWidth = Math.max(width - 4, 4);
   const bodyX = x + (width - bodyWidth) / 2;
   const center = x + width / 2;
@@ -193,17 +194,17 @@ function TradingTooltip({
   const up = change >= 0;
 
   return (
-    <div className="rounded-md border border-slate-700 bg-[#0b1220] px-3 py-2 font-mono text-[11px] leading-5 text-slate-100 shadow-xl">
-      <p className="mb-1 text-slate-400">{label}</p>
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 font-mono text-[11px] leading-5 text-popover-foreground shadow-xl">
+      <p className="mb-1 text-muted-foreground">{label}</p>
       <p>O {formatCurrency(row.open)}</p>
       <p>H {formatCurrency(row.high)}</p>
       <p>L {formatCurrency(row.low)}</p>
       <p>C {formatCurrency(row.close)}</p>
-      <p style={{ color: up ? "#4ade80" : "#f87171" }}>
+      <p style={{ color: up ? "hsl(var(--success))" : "hsl(var(--destructive))" }}>
         {up ? "+" : "−"}
         {formatCurrency(Math.abs(change))}
       </p>
-      <p className="text-amber-300">Profit {formatCurrency(row.profit)}</p>
+      <p className="text-primary">Profit {formatCurrency(row.profit)}</p>
     </div>
   );
 }
@@ -311,302 +312,140 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* PAGE HEADER */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-primary">
-            Dashboard
-          </h1>
-        </div>
+      <PageHeader
+        title="Dashboard"
+        description="Sales, repairs, and cash flow at a glance."
+        actions={
+          <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
+            <TabsList>
+              <TabsTrigger value="today">Today</TabsTrigger>
+              <TabsTrigger value="week">Week</TabsTrigger>
+              <TabsTrigger value="month">Month</TabsTrigger>
+              <TabsTrigger value="year">Year</TabsTrigger>
+            </TabsList>
+          </Tabs>
+        }
+      />
 
-        <Tabs
-          value={period}
-          onValueChange={(v) =>
-            setPeriod(v as Period)
+      {/* PRIMARY KPIS */}
+      <StatGroup columns={4}>
+        <Stat
+          label={`${dashboard.periodLabel} Sales`}
+          value={formatCurrency(dashboard.periodSales)}
+          hint={`${dashboard.periodTransactions} job${dashboard.periodTransactions !== 1 ? "s" : ""}`}
+          icon={Banknote}
+          tone="accent"
+        />
+        <Stat
+          label={`${dashboard.periodLabel} Profit`}
+          value={formatCurrency(dashboard.periodProfit)}
+          hint={
+            dashboard.periodSales > 0
+              ? `${((dashboard.periodProfit / dashboard.periodSales) * 100).toFixed(1)}% margin`
+              : "No sales yet"
           }
-        >
-          <TabsList>
-            <TabsTrigger value="today">
-              Today
-            </TabsTrigger>
+          icon={TrendingUp}
+          tone="success"
+        />
+        <Stat
+          label="Open Jobs"
+          value={dashboard.openJobs}
+          hint="pending / in repair queue"
+          icon={Clock}
+          tone="warning"
+        />
+        <Stat
+          label="Outstanding Balance"
+          value={formatCurrency(dashboard.outstandingTotal)}
+          hint="still to collect on open jobs"
+          icon={Wallet}
+          tone="danger"
+        />
+      </StatGroup>
 
-            <TabsTrigger value="week">
-              Week
-            </TabsTrigger>
-
-            <TabsTrigger value="month">
-              Month
-            </TabsTrigger>
-
-            <TabsTrigger value="year">
-              Year
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {/* KPI CARDS */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* SALES */}
-        <Card className="border-l-4 border-l-primary bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              {dashboard.periodLabel} Sales
-            </CardTitle>
-
-            <Banknote className="h-4 w-4 text-primary" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-primary">
-              {formatCurrency(
-                dashboard.periodSales,
-              )}
-            </div>
-
-            <p className="text-xs text-muted-foreground mt-1">
-              {dashboard.periodTransactions} job
-              {dashboard.periodTransactions !== 1
-                ? "s"
-                : ""}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* PROFIT */}
-        <Card className="border-l-4 border-l-green-500 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              {dashboard.periodLabel} Profit
-            </CardTitle>
-
-            <TrendingUp className="h-4 w-4 text-green-500" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-green-500">
-              {formatCurrency(
-                dashboard.periodProfit,
-              )}
-            </div>
-
-            <p className="text-xs text-muted-foreground mt-1">
-              {dashboard.periodSales > 0
-                ? `${(
-                  (dashboard.periodProfit /
-                    dashboard.periodSales) *
-                  100
-                ).toFixed(1)}% margin`
-                : "No sales yet"}
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* PAYMENT SPLIT */}
-        <Card className="border-l-4 border-l-blue-500 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Payment Split
-            </CardTitle>
-
-            <Wallet className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-400">
-              {dashboard.cashCount +
-                dashboard.gcashCount >
-                0
-                ? `${dashboard.cashCount}/${dashboard.gcashCount}`
-                : "—"}
-            </div>
-
-            <p className="text-xs text-muted-foreground mt-1">
-              Cash / GCash transactions
-            </p>
-          </CardContent>
-        </Card>
-
-        {/* REORDER ALERT */}
-        <Card
-          className={
-            dashboard.lowStockCount > 0
-              ? "border-l-4 border-l-destructive bg-destructive/10"
-              : "border-l-4 border-l-muted bg-card"
+      {/* SECONDARY KPIS */}
+      <StatGroup columns={4}>
+        <Stat
+          label="Payment Split"
+          value={
+            dashboard.cashCount + dashboard.gcashCount > 0
+              ? `${dashboard.cashCount} / ${dashboard.gcashCount}`
+              : "—"
           }
-        >
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Reorder Alerts
-            </CardTitle>
-
-            <AlertTriangle
-              className={`h-4 w-4 ${dashboard.lowStockCount > 0
-                ? "text-destructive"
-                : "text-muted-foreground"
-                }`}
-            />
-          </CardHeader>
-
-          <CardContent>
-            <div
-              className={`text-2xl font-bold ${dashboard.lowStockCount > 0
-                ? "text-destructive"
-                : "text-foreground"
-                }`}
-            >
-              {dashboard.lowStockCount}
-            </div>
-
-            <p className="text-xs text-muted-foreground mt-1">
-              {dashboard.lowStockCount === 0
-                ? "All stock levels OK"
-                : "items need restocking"}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* PENDING / PRE-ORDER / PAYMENT KPIS */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="border-l-4 border-l-amber-500 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Open Jobs
-            </CardTitle>
-            <Clock className="h-4 w-4 text-amber-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-amber-600">
-              {dashboard.openJobs}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              pending / in repair queue
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-l-4 border-l-blue-500 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Deposits Held
-            </CardTitle>
-            <Wallet className="h-4 w-4 text-blue-500" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-blue-500">
-              {formatCurrency(dashboard.depositTotal)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              partial payments on open jobs
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-l-4 border-l-destructive bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Outstanding Balance
-            </CardTitle>
-            <TrendingUp className="h-4 w-4 text-destructive" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-destructive">
-              {formatCurrency(dashboard.outstandingTotal)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              still to collect on open jobs
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card className="border-l-4 border-l-cyan-600 bg-card">
-          <CardHeader className="flex flex-row items-center justify-between pb-1">
-            <CardTitle className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-              Pre-Order Sales
-            </CardTitle>
-            <CheckCircle2 className="h-4 w-4 text-cyan-600" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold text-cyan-700">
-              {formatCurrency(dashboard.preOrderSales)}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {dashboard.preOrderCount} pre-order job
-              {dashboard.preOrderCount !== 1 ? "s" : ""}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+          hint="cash / GCash transactions"
+          icon={Wallet}
+        />
+        <Stat
+          label="Deposits Held"
+          value={formatCurrency(dashboard.depositTotal)}
+          hint="partial payments on open jobs"
+          icon={Banknote}
+          tone="info"
+        />
+        <Stat
+          label="Pre-Order Sales"
+          value={formatCurrency(dashboard.preOrderSales)}
+          hint={`${dashboard.preOrderCount} pre-order job${dashboard.preOrderCount !== 1 ? "s" : ""}`}
+          icon={CheckCircle2}
+          tone="info"
+        />
+        <Stat
+          label="Reorder Alerts"
+          value={dashboard.lowStockCount}
+          hint={dashboard.lowStockCount === 0 ? "All stock levels OK" : "items need restocking"}
+          icon={AlertTriangle}
+          tone={dashboard.lowStockCount > 0 ? "danger" : "muted"}
+        />
+      </StatGroup>
 
       {/* PENDING JOBS */}
       {dashboard.pendingCount > 0 && (
-        <div className="flex items-center gap-3 bg-amber-500/10 border border-amber-500/30 rounded-lg px-4 py-3">
-          <Clock className="h-5 w-5 text-amber-500 shrink-0" />
-
-          <span className="text-sm font-medium text-amber-600">
-            <strong>
-              {dashboard.pendingCount}
-            </strong>{" "}
-            active job
-            {dashboard.pendingCount !== 1
-              ? "s"
-              : ""}{" "}
-            in queue (pending + in repair)
+        <div className="flex items-center gap-2.5 rounded-lg border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-sm">
+          <Clock className="h-4 w-4 shrink-0 text-warning" />
+          <span className="text-foreground">
+            <strong className="font-semibold">{dashboard.pendingCount}</strong>{" "}
+            active job{dashboard.pendingCount !== 1 ? "s" : ""} in queue
+            <span className="text-muted-foreground"> (pending + in repair)</span>
           </span>
         </div>
       )}
 
       {/* SALES TREND */}
-      <Card className="bg-card">
-        <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-          <CardTitle className="text-base">
-            {trendLabel} — Sales & Profit
-          </CardTitle>
-          <div className="flex rounded-lg border border-border p-0.5 text-xs">
-            <button
-              type="button"
-              onClick={() => setTrendView("original")}
-              className={
-                trendView === "original"
-                  ? "rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground"
-                  : "rounded-md px-2.5 py-1 text-muted-foreground hover:text-foreground"
-              }
-            >
-              Original
-            </button>
-            <button
-              type="button"
-              onClick={() => setTrendView("trading")}
-              className={
-                trendView === "trading"
-                  ? "rounded-md bg-primary px-2.5 py-1 font-medium text-primary-foreground"
-                  : "rounded-md px-2.5 py-1 text-muted-foreground hover:text-foreground"
-              }
-            >
-              Trading
-            </button>
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-4">
+          <div>
+            <CardTitle className="text-base">{trendLabel}</CardTitle>
+            <p className="text-xs text-muted-foreground">Sales and profit over the selected period</p>
           </div>
+          <Tabs
+            value={trendView}
+            onValueChange={(value) => setTrendView(value as "original" | "trading")}
+          >
+            <TabsList>
+              <TabsTrigger value="original">Chart</TabsTrigger>
+              <TabsTrigger value="trading">Candles</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </CardHeader>
 
         <CardContent>
           {trendView === "trading" ? (
-            <div className="rounded-xl bg-[#0c1220] px-2 py-3">
+            <div className="rounded-lg border border-border/60 bg-muted/20 px-2 py-3">
               <ResponsiveContainer width="100%" height={260}>
                 <ComposedChart
                   data={toCandles(dashboard.salesTrend)}
                   margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
                 >
-                  <CartesianGrid stroke="#1e293b" vertical={false} />
+                  <CartesianGrid stroke={SLATE} vertical={false} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fill: "#94a3b8", fontSize: 11 }}
-                    axisLine={{ stroke: "#1e293b" }}
+                    tick={{ fill: MUTED, fontSize: 11 }}
+                    axisLine={{ stroke: SLATE }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={candleDomain(toCandles(dashboard.salesTrend))}
-                    tick={{ fill: "#94a3b8", fontSize: 11 }}
+                    tick={{ fill: MUTED, fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
                     width={52}
@@ -616,18 +455,18 @@ export default function Dashboard() {
                   />
                   <Tooltip
                     content={<TradingTooltip />}
-                    cursor={{ stroke: "#64748b", strokeDasharray: "3 3" }}
+                    cursor={{ stroke: MUTED, strokeDasharray: "3 3" }}
                   />
                   <Legend
                     wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
                     formatter={(value) => (
-                      <span style={{ color: "#94a3b8" }}>{value}</span>
+                      <span style={{ color: MUTED }}>{value}</span>
                     )}
                   />
                   <Bar
                     dataKey="wick"
                     name="Sales"
-                    fill="#22c55e"
+                    fill={GREEN}
                     maxBarSize={18}
                     isAnimationActive={false}
                     shape={<CandleShape />}
@@ -636,10 +475,10 @@ export default function Dashboard() {
                     type="monotone"
                     dataKey="profit"
                     name="Profit"
-                    stroke="#f59e0b"
+                    stroke={AMBER}
                     strokeWidth={1.5}
                     dot={false}
-                    activeDot={{ r: 3, fill: "#f59e0b" }}
+                    activeDot={{ r: 3, fill: AMBER }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -788,7 +627,7 @@ export default function Dashboard() {
       {/* CHARTS ROW */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* TRANSACTION COUNT */}
-        <Card className="bg-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">
               Transaction Count
@@ -850,7 +689,7 @@ export default function Dashboard() {
         </Card>
 
         {/* TOP SERVICES */}
-        <Card className="bg-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">
               Top Services
@@ -932,7 +771,7 @@ export default function Dashboard() {
         </Card>
 
         {/* PAYMENT METHODS */}
-        <Card className="bg-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">
               Payment Methods
@@ -1005,7 +844,7 @@ export default function Dashboard() {
                         : 0;
 
                       return (
-                        <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-lg text-sm">
+                        <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg">
                           <p
                             style={{
                               color:
@@ -1051,7 +890,7 @@ export default function Dashboard() {
       {/* BOTTOM ROW */}
       <div className="grid gap-4 lg:grid-cols-3">
         {/* TOP PRODUCTS */}
-        <Card className="bg-card">
+        <Card>
           <CardHeader>
             <CardTitle className="text-base">
               Top Products Sold
@@ -1112,11 +951,10 @@ export default function Dashboard() {
         </Card>
 
         {/* RECENT TRANSACTIONS */}
-        <Card className="bg-card lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-primary" />
-
+        <Card className="lg:col-span-2">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
               Recent Transactions
             </CardTitle>
           </CardHeader>
@@ -1125,37 +963,13 @@ export default function Dashboard() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>
-                    Customer
-                  </TableHead>
-
-                  <TableHead>
-                    Customer
-                  </TableHead>
-
-                  <TableHead>
-                    Phone / Device
-                  </TableHead>
-
-                  <TableHead>
-                    Job #
-                  </TableHead>
-
-                  <TableHead>
-                    Time
-                  </TableHead>
-
-                  <TableHead>
-                    Payment
-                  </TableHead>
-
-                  <TableHead>
-                    Status
-                  </TableHead>
-
-                  <TableHead className="text-right">
-                    Total
-                  </TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Phone / Device</TableHead>
+                  <TableHead>Job #</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Payment</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -1172,7 +986,7 @@ export default function Dashboard() {
                       </TableCell>
 
                       <TableCell className="text-xs">
-                        <span className="font-mono text-primary bg-primary/10 rounded px-1.5 py-0.5">
+                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground">
                           {tx.jobNumber || `#${tx.id}`}
                         </span>
                       </TableCell>
@@ -1198,22 +1012,13 @@ export default function Dashboard() {
 
                       <TableCell>
                         {tx.paymentMethod ? (
-                          <Badge
-                            className={
-                              tx.paymentMethod ===
-                                "gcash"
-                                ? "bg-blue-600 text-white"
-                                : "bg-amber-500 text-black"
-                            }
-                          >
+                          <Badge variant={tx.paymentMethod === "gcash" ? "info" : "warning"}>
                             {tx.paymentMethod.toUpperCase()}
                           </Badge>
                         ) : tx.paymentStatus === "partial" ? (
-                          <Badge className="bg-blue-600 text-white">
-                            PARTIAL
-                          </Badge>
+                          <Badge variant="info">PARTIAL</Badge>
                         ) : (
-                          <span className="text-xs text-muted-foreground italic">
+                          <span className="text-xs italic text-muted-foreground">
                             On pickup
                           </span>
                         )}
@@ -1223,24 +1028,20 @@ export default function Dashboard() {
                         <Badge
                           variant={
                             ["completed", "complete", "done"].includes((tx.status || "").toString())
-                              ? "default"
-                              : "secondary"
-                          }
-                          className={
-                            ["completed", "complete", "done"].includes((tx.status || "").toString())
-                              ? "bg-green-600 text-white"
+                              ? "success"
                               : (tx.status || "").toString().replace(/-/g, "_") === "ready_for_pickup"
-                                ? "bg-emerald-500 text-white"
+                                ? "info"
                                 : (tx.status || "").toString() === "cancelled"
-                                  ? "bg-slate-500 text-white"
-                                  : "bg-amber-500 text-white"
+                                  ? "secondary"
+                                  : "warning"
                           }
+                          className="capitalize"
                         >
                           {(tx.status || "pending").toString().replace(/_/g, " ")}
                         </Badge>
                       </TableCell>
 
-                      <TableCell className="text-right font-bold text-primary">
+                      <TableCell className="text-right font-semibold text-foreground">
                         {formatCurrency(tx.total ?? tx.totalAmount ?? 0)}
                       </TableCell>
                     </TableRow>
@@ -1269,13 +1070,13 @@ export default function Dashboard() {
       <Card
         className={
           dashboard.lowStockProducts.length > 0
-            ? "bg-destructive/10 border-destructive/30"
-            : "bg-card"
+            ? "border-destructive/25 bg-destructive/5"
+            : ""
         }
       >
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4" />
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
             Low Stock Alerts
           </CardTitle>
         </CardHeader>
@@ -1294,7 +1095,7 @@ export default function Dashboard() {
                 below reorder point
               </p>
 
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="divide-y divide-border/60 rounded-lg border border-border/60 bg-background/40">
                 {dashboard.lowStockProducts.map((product) => {
                   const available = Math.max(
                     0,
@@ -1307,14 +1108,14 @@ export default function Dashboard() {
                   return (
                     <div
                       key={product.id}
-                      className="flex items-center justify-between rounded-md bg-card/50 px-3 py-2"
+                      className="flex items-center justify-between gap-3 px-3 py-2.5"
                     >
-                      <div>
-                        <p className="text-sm font-medium">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
                           {product.name}
                         </p>
 
-                        <p className="text-xs text-muted-foreground">
+                        <p className="truncate text-xs text-muted-foreground">
                           {product.category}
                           {product.category ? " · " : ""}
                           Threshold {threshold}
@@ -1322,18 +1123,9 @@ export default function Dashboard() {
                       </div>
 
                       <Badge
-                        variant={
-                          outOfStock ? "destructive" : "secondary"
-                        }
-                        className={
-                          !outOfStock
-                            ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
-                            : ""
-                        }
+                        variant={outOfStock ? "destructive" : "warning"}
                       >
-                        {outOfStock
-                          ? "OUT"
-                          : `${available} left`}
+                        {outOfStock ? "Out of stock" : `${available} left`}
                       </Badge>
                     </div>
                   );

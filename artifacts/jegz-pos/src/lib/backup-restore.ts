@@ -65,6 +65,7 @@ export interface PosBackup {
     serviceCount: number;
     transactionCount: number;
     transactionItemCount: number;
+    preOrderCount: number;
     settingsCount: number;
   };
 }
@@ -127,6 +128,7 @@ export interface RestorePreview {
     services: number;
     transactions: number;
     transactionItems: number;
+    preOrders: number;
     technicians: number;
     settings: number;
   };
@@ -150,6 +152,7 @@ export async function exportBackup(): Promise<Blob> {
         serviceCount: 0,
         transactionCount: 0,
         transactionItemCount: 0,
+        preOrderCount: 0,
         settingsCount: 0,
       },
     };
@@ -164,6 +167,7 @@ export async function exportBackup(): Promise<Blob> {
       if (table === 'services') backup.metadata.serviceCount = tableData.length;
       if (table === 'transactions') backup.metadata.transactionCount = tableData.length;
       if (table === 'transactionItems') backup.metadata.transactionItemCount = tableData.length;
+      if (table === 'preOrders') backup.metadata.preOrderCount = tableData.length;
       if (table === 'settings') backup.metadata.settingsCount = tableData.length;
     }
 
@@ -543,7 +547,7 @@ export async function previewRestore(backup: PosBackup): Promise<RestorePreview>
     valid: true,
     version: backup.version,
     exportDate: backup.exportDate,
-    counts: { products: 0, services: 0, transactions: 0, transactionItems: 0, technicians: 0, settings: 0 },
+    counts: { products: 0, services: 0, transactions: 0, transactionItems: 0, preOrders: 0, technicians: 0, settings: 0 },
     tables: {},
     customers: { existing: 0, new: 0 },
     totals: { toImport: 0, existingPreserved: 0 },
@@ -562,6 +566,7 @@ export async function previewRestore(backup: PosBackup): Promise<RestorePreview>
     services: tableLen('services'),
     transactions: tableLen('transactions'),
     transactionItems: tableLen('transactionItems'),
+    preOrders: tableLen('preOrders'),
     technicians: tableLen('technicians'),
     settings: tableLen('settings'),
   };
@@ -858,6 +863,7 @@ export async function getBackupSummary(): Promise<{
     technicians: number;
     transactions: number;
     transactionItems: number;
+    preOrders: number;
   };
 }> {
   return {
@@ -868,6 +874,7 @@ export async function getBackupSummary(): Promise<{
       technicians: await localDb.technicians.count(),
       transactions: await localDb.transactions.count(),
       transactionItems: await localDb.transactionItems.count(),
+      preOrders: await localDb.preOrders.count(),
     },
   };
 }

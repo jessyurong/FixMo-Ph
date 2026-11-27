@@ -28,35 +28,34 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
-      <div className="w-full max-w-sm space-y-6">
-        {/* Logo / Brand */}
-        <div className="text-center space-y-2">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 mb-2">
+    <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-background p-4">
+      <div className="w-full max-w-sm">
+        {/* Brand */}
+        <div className="mb-6 flex flex-col items-center text-center">
+          <div className="mb-3 flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border border-border bg-card">
             {shopProfile.logo ? (
-              <img src={shopProfile.logo} alt={shopProfile.name} className="w-12 h-12 object-contain" />
+              <img src={shopProfile.logo} alt={shopProfile.name} className="h-full w-full object-contain p-1.5" />
             ) : (
-              <Wrench className="h-8 w-8 text-primary" />
+              <Wrench className="h-6 w-6 text-primary" />
             )}
           </div>
-          <h1 className="text-2xl font-black text-primary tracking-tight">{shopProfile.name}</h1>
-          <p className="text-sm text-muted-foreground">{shopProfile.description || "Point of Sale System"}</p>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">{shopProfile.name}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {shopProfile.description || "Point of Sale System"}
+          </p>
         </div>
 
-        {/* Login Card */}
-        <Card className="border-border bg-card shadow-xl">
+        <Card>
           <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Lock className="h-4 w-4 text-muted-foreground" /> Sign In
-            </CardTitle>
-            <CardDescription>Enter your credentials to access the system</CardDescription>
+            <CardTitle className="text-base">Sign in</CardTitle>
+            <CardDescription>Enter your credentials to continue.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="username">Username</Label>
                 <div className="relative">
-                  <User className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <User className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="username"
                     type="text"
@@ -73,7 +72,7 @@ export default function LoginPage() {
               <div className="space-y-2">
                 <Label htmlFor="password">Password</Label>
                 <div className="relative">
-                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     id="password"
                     type="password"
@@ -87,24 +86,24 @@ export default function LoginPage() {
               </div>
 
               {error && (
-                <div className="bg-destructive/10 border border-destructive/20 text-destructive text-sm rounded-lg px-3 py-2">
+                <div className="rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-2 text-sm text-destructive">
                   {error}
                 </div>
               )}
 
               <Button
                 type="submit"
-                className="w-full font-bold h-11"
+                className="h-10 w-full"
                 disabled={loading || !username || !password}
               >
-                {loading ? "Signing in..." : "Sign In"}
+                {loading ? "Signing in..." : "Sign in"}
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        <p className="text-center text-xs text-muted-foreground">
-          Contact admin if you forgot your password
+        <p className="mt-5 text-center text-xs text-muted-foreground">
+          Contact your admin if you forgot your password.
         </p>
       </div>
     </div>

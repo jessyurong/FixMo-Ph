@@ -11,6 +11,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,15 +26,14 @@ import { useToast } from "@/hooks/use-toast";
 
 type DrawerModalType = "deposit" | "withdraw" | null;
 
-function DrawerTable({ entries, isLoading, accentClass }: {
+function DrawerTable({ entries, isLoading }: {
   entries: any[];
   isLoading: boolean;
-  accentClass: string;
 }) {
   return (
     <ScrollArea className="h-full">
       <Table>
-        <TableHeader className="sticky top-0 bg-card z-10">
+        <TableHeader className="sticky top-0 z-10 bg-card">
           <TableRow>
             <TableHead>Date & Time</TableHead>
             <TableHead>Type</TableHead>
@@ -44,29 +44,31 @@ function DrawerTable({ entries, isLoading, accentClass }: {
         </TableHeader>
         <TableBody>
           {isLoading ? (
-            <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
+            <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
           ) : !entries?.length ? (
-            <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No activity found</TableCell></TableRow>
+            <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No activity found</TableCell></TableRow>
           ) : (
             entries.map((entry: any) => (
               <TableRow key={entry.id}>
                 <TableCell className="text-muted-foreground">{formatDate(entry.createdAt)}</TableCell>
                 <TableCell>
                   <Badge
-                    variant={entry.type === "sale" ? "default" : entry.type === "deposit" ? "secondary" : "destructive"}
-                    className={
-                      entry.type === "deposit" ? `${accentClass} text-white` :
-                      entry.type === "sale" ? "bg-green-600 text-white" : ""
+                    variant={
+                      entry.type === "sale"
+                        ? "success"
+                        : entry.type === "deposit"
+                          ? "info"
+                          : "destructive"
                     }
                   >
                     {entry.type.toUpperCase()}
                   </Badge>
                 </TableCell>
-                <TableCell>{entry.note || "-"}</TableCell>
-                <TableCell className={`text-right font-bold ${entry.type === "withdraw" ? "text-destructive" : "text-green-500"}`}>
-                  {entry.type === "withdraw" ? "-" : "+"}{formatCurrency(entry.amount)}
+                <TableCell className="text-muted-foreground">{entry.note || "—"}</TableCell>
+                <TableCell className={`text-right font-medium tabular-nums ${entry.type === "withdraw" ? "text-destructive" : "text-success"}`}>
+                  {entry.type === "withdraw" ? "−" : "+"}{formatCurrency(entry.amount)}
                 </TableCell>
-                <TableCell className="text-right font-bold">{formatCurrency(entry.runningBalance)}</TableCell>
+                <TableCell className="text-right font-medium tabular-nums">{formatCurrency(entry.runningBalance)}</TableCell>
               </TableRow>
             ))
           )}
@@ -138,82 +140,72 @@ export default function DrawerPage() {
   const isPending = cashDeposit.isPending || cashWithdraw.isPending || gcashDeposit.isPending || gcashWithdraw.isPending;
 
   return (
-    <div className="space-y-6 flex flex-col h-[calc(100vh-2rem)]">
-      <h1 className="text-2xl font-bold tracking-tight text-primary shrink-0">Drawer</h1>
+    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-7.5rem)]">
+      <PageHeader
+        title="Drawer"
+        description="Track cash and GCash balances with a running log of deposits and withdrawals."
+      />
 
-      {/* Balance Cards */}
-      <div className="grid grid-cols-2 gap-4 shrink-0">
-        <Card className="bg-card">
-          <CardContent className="p-6 flex flex-col items-center gap-2">
-            <Wallet className="h-7 w-7 text-primary" />
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Cash Balance</p>
-            <div className="text-4xl font-black text-primary tracking-tight">
-              {cashLoading ? "..." : formatCurrency(cashDrawer?.balance || 0)}
-            </div>
-            <div className="flex gap-2 mt-2">
-              <Button size="sm" className="gap-1 bg-green-600 hover:bg-green-700 text-xs" onClick={() => openModal("cash", "deposit")}>
-                <ArrowDownToLine className="h-3 w-3" /> Deposit
-              </Button>
-              <Button size="sm" variant="destructive" className="gap-1 text-xs" onClick={() => openModal("cash", "withdraw")}>
-                <ArrowUpFromLine className="h-3 w-3" /> Withdraw
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+      {/* Balance panel */}
+      <div className="grid shrink-0 gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2">
+        <div className="bg-card p-5">
+          <div className="flex items-center gap-2">
+            <Wallet className="h-4 w-4 text-muted-foreground" />
+            <p className="text-xs font-medium text-muted-foreground">Cash balance</p>
+          </div>
+          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+            {cashLoading ? "…" : formatCurrency(cashDrawer?.balance || 0)}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" className="gap-1.5" onClick={() => openModal("cash", "deposit")}>
+              <ArrowDownToLine className="h-3.5 w-3.5" /> Deposit
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openModal("cash", "withdraw")}>
+              <ArrowUpFromLine className="h-3.5 w-3.5" /> Withdraw
+            </Button>
+          </div>
+        </div>
 
-        <Card className="bg-card">
-          <CardContent className="p-6 flex flex-col items-center gap-2">
-            <Smartphone className="h-7 w-7 text-blue-500" />
-            <p className="text-xs font-bold text-muted-foreground uppercase tracking-widest">GCash Balance</p>
-            <div className="text-4xl font-black text-blue-500 tracking-tight">
-              {gcashLoading ? "..." : formatCurrency(gcashDrawer?.balance || 0)}
-            </div>
-            <div className="flex gap-2 mt-2">
-              <Button size="sm" className="gap-1 bg-blue-600 hover:bg-blue-700 text-xs" onClick={() => openModal("gcash", "deposit")}>
-                <ArrowDownToLine className="h-3 w-3" /> Deposit
-              </Button>
-              <Button size="sm" variant="destructive" className="gap-1 text-xs" onClick={() => openModal("gcash", "withdraw")}>
-                <ArrowUpFromLine className="h-3 w-3" /> Withdraw
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="bg-card p-5">
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-4 w-4 text-muted-foreground" />
+            <p className="text-xs font-medium text-muted-foreground">GCash balance</p>
+          </div>
+          <p className="mt-2 text-2xl font-semibold tabular-nums tracking-tight text-foreground">
+            {gcashLoading ? "…" : formatCurrency(gcashDrawer?.balance || 0)}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button size="sm" className="gap-1.5" onClick={() => openModal("gcash", "deposit")}>
+              <ArrowDownToLine className="h-3.5 w-3.5" /> Deposit
+            </Button>
+            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => openModal("gcash", "withdraw")}>
+              <ArrowUpFromLine className="h-3.5 w-3.5" /> Withdraw
+            </Button>
+          </div>
+        </div>
       </div>
 
-      {/* Transaction Logs with Tabs */}
-      <Card className="flex-1 flex flex-col min-h-0 bg-card">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex flex-col flex-1 min-h-0">
-          <CardHeader className="py-0 px-0 border-b shrink-0">
-            <TabsList className="w-full rounded-none border-b-0 bg-transparent h-auto p-0">
-              <TabsTrigger
-                value="cash"
-                className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent py-3 font-semibold"
-              >
-                <Wallet className="h-4 w-4 mr-2" /> Cash Log
+      {/* Transaction logs */}
+      <Card className="flex h-[55vh] flex-col overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">
+          <CardHeader className="shrink-0 flex-row items-center justify-between space-y-0 border-b border-border/60 py-3">
+            <CardTitle className="text-sm">Movement log</CardTitle>
+            <TabsList>
+              <TabsTrigger value="cash" className="gap-1.5">
+                <Wallet className="h-3.5 w-3.5" /> Cash
               </TabsTrigger>
-              <TabsTrigger
-                value="gcash"
-                className="flex-1 rounded-none border-b-2 border-transparent data-[state=active]:border-blue-500 data-[state=active]:bg-transparent py-3 font-semibold"
-              >
-                <Smartphone className="h-4 w-4 mr-2" /> GCash Log
+              <TabsTrigger value="gcash" className="gap-1.5">
+                <Smartphone className="h-3.5 w-3.5" /> GCash
               </TabsTrigger>
             </TabsList>
           </CardHeader>
 
-          <TabsContent value="cash" className="flex-1 overflow-hidden m-0">
-            <DrawerTable
-              entries={cashDrawer?.entries || []}
-              isLoading={cashLoading}
-              accentClass="bg-green-600"
-            />
+          <TabsContent value="cash" className="m-0 min-h-0 flex-1 overflow-hidden">
+            <DrawerTable entries={cashDrawer?.entries || []} isLoading={cashLoading} />
           </TabsContent>
 
-          <TabsContent value="gcash" className="flex-1 overflow-hidden m-0">
-            <DrawerTable
-              entries={gcashDrawer?.entries || []}
-              isLoading={gcashLoading}
-              accentClass="bg-blue-600"
-            />
+          <TabsContent value="gcash" className="m-0 min-h-0 flex-1 overflow-hidden">
+            <DrawerTable entries={gcashDrawer?.entries || []} isLoading={gcashLoading} />
           </TabsContent>
         </Tabs>
       </Card>
@@ -233,7 +225,7 @@ export default function DrawerPage() {
                 type="number"
                 value={amount}
                 onChange={(e) => setAmount(parseFloat(e.target.value) || "")}
-                className="text-lg font-bold"
+                className="text-lg font-semibold tabular-nums"
                 placeholder="0.00"
                 autoFocus
               />
@@ -253,7 +245,7 @@ export default function DrawerPage() {
               onClick={handleAction}
               disabled={isPending}
               variant={modalType === "deposit" ? "default" : "destructive"}
-              className={modalType === "deposit" ? (modalDrawer === "gcash" ? "bg-blue-600 hover:bg-blue-700" : "bg-green-600 hover:bg-green-700") : ""}
+              
             >
               Confirm {modalType === "deposit" ? "Deposit" : "Withdrawal"}
             </Button>

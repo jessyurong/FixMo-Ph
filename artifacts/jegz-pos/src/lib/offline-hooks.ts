@@ -24,6 +24,7 @@ import {
   settingsService,
   dashboardService,
   jobService,
+  preOrderService,
   ensureJobNumbers,
   getCustomerNameSuggestions,
   getPhoneModelSuggestions,
@@ -31,6 +32,9 @@ import {
   normalizeServiceCatalog,
   isCompletedStatus,
   isOpenStatus,
+  type NewPreOrder,
+  type PreOrder,
+  type PreOrderStatus,
   type EnrichedTransaction,
   type ActivityLog,
   type JobCompletionResult,
@@ -59,6 +63,7 @@ function useInvalidateBusinessData() {
   const queryClient = useQueryClient();
   return useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['transactions'] });
+    queryClient.invalidateQueries({ queryKey: ['preOrders'] });
     queryClient.invalidateQueries({ queryKey: ['transactionStats'] });
     queryClient.invalidateQueries({ queryKey: ['products'] });
     queryClient.invalidateQueries({ queryKey: ['dashboard'] });
@@ -477,6 +482,63 @@ export function useCompleteTransaction(): UseMutationResult<
       });
       return result;
     },
+    onSuccess: () => invalidate(),
+  });
+}
+
+// ─── Standalone pre-orders ─────────────────────────────────────────────────
+export function useListPreOrders(): UseQueryResult<PreOrder[], unknown> {
+  return useQuery({
+    queryKey: ['preOrders'],
+    queryFn: () => preOrderService.list(),
+    staleTime: Infinity,
+  });
+}
+
+export function useGetPreOrder(id: number | undefined): UseQueryResult<PreOrder | undefined, unknown> {
+  return useQuery({
+    queryKey: ['preOrder', id],
+    queryFn: () => (id ? preOrderService.get(id) : undefined),
+    enabled: !!id,
+    staleTime: Infinity,
+  });
+}
+
+export function useCreatePreOrder(): UseMutationResult<PreOrder, unknown, NewPreOrder, unknown> {
+  const invalidate = useInvalidateBusinessData();
+  return useMutation({
+    mutationFn: (input: NewPreOrder) => preOrderService.create(input),
+    onSuccess: (result) => {
+      void activityService.log('preOrder.create', `Recorded ${result.preOrderNumber || 'pre-order'}`, {
+        entityType: 'preOrder',
+        entityId: result.id,
+        details: `total=${result.total} deposit=${result.deposit}`,
+      });
+      invalidate();
+    },
+  });
+}
+
+export function useUpdatePreOrder(): UseMutationResult<void, unknown, { id: number; data: Partial<PreOrder> }, unknown> {
+  const invalidate = useInvalidateBusinessData();
+  return useMutation({
+    mutationFn: ({ id, data }) => preOrderService.update(id, data),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useSetPreOrderStatus(): UseMutationResult<void, unknown, { id: number; status: PreOrderStatus }, unknown> {
+  const invalidate = useInvalidateBusinessData();
+  return useMutation({
+    mutationFn: ({ id, status }) => preOrderService.setStatus(id, status),
+    onSuccess: () => invalidate(),
+  });
+}
+
+export function useDeletePreOrder(): UseMutationResult<void, unknown, { id: number }, unknown> {
+  const invalidate = useInvalidateBusinessData();
+  return useMutation({
+    mutationFn: ({ id }) => preOrderService.delete(id),
     onSuccess: () => invalidate(),
   });
 }

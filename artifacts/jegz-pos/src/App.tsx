@@ -6,6 +6,7 @@ import { AppLayout } from "@/components/layout";
 import { ThemeProvider } from "@/lib/theme-context";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { StorageFolderProvider } from "@/lib/storage-folder-context";
+import { useShopFavicon } from "@/lib/use-shop-favicon";
 import LoginPage from "@/pages/login";
 
 import Dashboard from "@/pages/dashboard";
@@ -14,6 +15,7 @@ import InventoryPage from "@/pages/inventory";
 import ServicesPage from "@/pages/services";
 import TechniciansPage from "@/pages/technicians";
 import TransactionsPage from "@/pages/transactions";
+import PreOrdersPage from "@/pages/pre-orders";
 import CustomersPage from "@/pages/customers";
 import DrawerPage from "@/pages/drawer";
 import ReportsPage from "@/pages/reports";
@@ -30,6 +32,7 @@ const queryClient = new QueryClient();
 
 function AppContent() {
   const { user, loading } = useAuth();
+  useShopFavicon();
 
   return (
     <Switch>
@@ -54,6 +57,7 @@ function AppContent() {
               <Route path="/services" component={ServicesPage} />
               <Route path="/technicians" component={TechniciansPage} />
               <Route path="/transactions" component={TransactionsPage} />
+              <Route path="/pre-orders" component={PreOrdersPage} />
               <Route path="/customers" component={CustomersPage} />
               <Route path="/drawer" component={DrawerPage} />
               <Route path="/reports" component={ReportsPage} />

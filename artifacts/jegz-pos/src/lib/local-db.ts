@@ -7,6 +7,7 @@ import type {
   DefectiveItem,
   GcashDrawerEntry,
   MetaRecord,
+  PreOrder,
   Product,
   Service,
   Settings,
@@ -35,6 +36,7 @@ class JegzLocalDB extends Dexie {
   technicians!: EntityTable<Technician, 'id'>;
   transactions!: EntityTable<Transaction, 'id'>;
   transactionItems!: EntityTable<TransactionItem, 'id'>;
+  preOrders!: EntityTable<PreOrder, 'id'>;
   cashDrawerEntries!: EntityTable<CashDrawerEntry, 'id'>;
   gcashDrawerEntries!: EntityTable<GcashDrawerEntry, 'id'>;
   defectiveItems!: EntityTable<DefectiveItem, 'id'>;
@@ -242,6 +244,30 @@ class JegzLocalDB extends Dexie {
         }
       });
 
+    // v7: standalone pre-order records. They deliberately do not create jobs,
+    // touch inventory, or write to the cash drawer.
+    this.version(7).stores({
+      products: '++id,syncId,name,category,deviceType,stock,createdAt,updatedAt',
+      services: '++id,syncId,name,type,updatedAt',
+      technicians: '++id,syncId,name,updatedAt',
+      transactions:
+        '++id,syncId,customerName,customerPhone,phoneBrand,phoneModel,jobNumber,technicianId,technicianSyncId,paymentMethod,status,trackingToken,createdAt,updatedAt,customer,unit',
+      transactionItems:
+        '++id,syncId,transactionId,transactionSyncId,refSyncId,type,refId,isPreOrder,updatedAt',
+      preOrders:
+        '++id,syncId,preOrderNumber,customerName,customerPhone,status,expectedDate,createdAt,updatedAt',
+      cashDrawerEntries: '++id,syncId,type,createdAt,updatedAt',
+      gcashDrawerEntries: '++id,syncId,type,createdAt,updatedAt',
+      defectiveItems: '++id,syncId,productId,productSyncId,createdAt,updatedAt',
+      backjobs: '++id,syncId,customer,technicianId,technicianSyncId,status,createdAt,updatedAt',
+      users: '++id,syncId,username,role,isActive,createdAt,updatedAt',
+      settings: '++id,syncId,key,updatedAt',
+      meta: 'key',
+      activityLogs: '++id,syncId,createdAt,updatedAt,username,action',
+      trackingOutbox: 'token,updatedAt',
+      syncOutbox: 'key,table,syncId,updatedAt',
+    });
+
     // Stamp sync metadata on every new local record, and keep updatedAt fresh
     // for direct page-level writes that bypass the service layer.
     for (const name of SYNC_TABLE_NAMES) {
@@ -262,6 +288,6 @@ class JegzLocalDB extends Dexie {
 
 export const localDb = new JegzLocalDB();
 export const LOCAL_TABLES = [
-  'products','services','technicians','transactions','transactionItems',
+  'products','services','technicians','transactions','transactionItems','preOrders',
   'cashDrawerEntries','gcashDrawerEntries','defectiveItems','backjobs','users','settings','meta','activityLogs'
 ] as const;

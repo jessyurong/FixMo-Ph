@@ -10,6 +10,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency, cn, rankFirst } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -176,32 +177,31 @@ export default function ServicesPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary">
-            <Wrench className="h-4 w-4" />
-            Service catalog
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Labor Services</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            This is the single source of truth for services. POS, reports, and profit use the same catalog — {activeCount} of {services.length} services are active.
-          </p>
-        </div>
-        <Button onClick={openAdd} className="gap-2">
-          <Plus className="h-4 w-4" /> Add Service
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Labor Services"
+        eyebrow="Service catalog"
+        icon={Wrench}
+        description={`The single source of truth for services used by POS, reports, and profit. ${activeCount} of ${services.length} services are active.`}
+        actions={
+          <Button onClick={openAdd} className="gap-2">
+            <Plus className="h-4 w-4" /> Add Service
+          </Button>
+        }
+      />
 
-      <Card className="bg-card">
-        <CardHeader className="border-b">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Wrench className="h-4 w-4 text-primary" />
-            Available services
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 p-5">
-          <div className="grid gap-3 sm:grid-cols-3">
+      <Card>
+        <CardHeader className="flex flex-col gap-3 border-b border-border/60 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <Wrench className="h-4 w-4 text-muted-foreground" />
+              Available services
+            </CardTitle>
+            <span className="text-xs text-muted-foreground">
+              {activeCount} active · {services.length} total
+            </span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -233,7 +233,8 @@ export default function ServicesPage() {
               </SelectContent>
             </Select>
           </div>
-
+        </CardHeader>
+        <CardContent className="p-0">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
@@ -244,28 +245,28 @@ export default function ServicesPage() {
                   <TableHead className="text-right">Direct Cost</TableHead>
                   <TableHead className="text-right">Profit</TableHead>
                   <TableHead className="w-[100px]">Status</TableHead>
-                  <TableHead className="text-right w-[120px]">Actions</TableHead>
+                  <TableHead className="w-[120px] text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-6 text-muted-foreground">Loading...</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
                 ) : filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="text-center py-6 text-muted-foreground">No services match your filters</TableCell></TableRow>
+                  <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">No services match your filters</TableCell></TableRow>
                 ) : (
                   filtered.map((service) => {
                     const active = service.active !== false;
                     const cost = typeof service.cost === "number" ? service.cost : 0;
                     const profit = Math.max(0, (service.price || 0) - cost);
                     return (
-                      <TableRow key={service.id} className={cn(!active && "opacity-50")}>
+                      <TableRow key={service.id} className={cn(!active && "opacity-55")}>
                         <TableCell className="font-medium">{service.name}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">{service.category || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold text-primary">{formatCurrency(service.price || 0)}</TableCell>
+                        <TableCell className="text-right font-semibold text-foreground">{formatCurrency(service.price || 0)}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{cost > 0 ? formatCurrency(cost) : "—"}</TableCell>
-                        <TableCell className="text-right text-green-600">{formatCurrency(profit)}</TableCell>
+                        <TableCell className="text-right text-success">{formatCurrency(profit)}</TableCell>
                         <TableCell>
-                          <Badge variant={active ? "default" : "secondary"} className="gap-1">
+                          <Badge variant={active ? "success" : "secondary"} className="gap-1">
                             {active ? <Power className="h-3 w-3" /> : <PowerOff className="h-3 w-3" />}
                             {active ? "Active" : "Inactive"}
                           </Badge>
@@ -275,7 +276,7 @@ export default function ServicesPage() {
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(service)}>
                               <Edit className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/20" onClick={() => handleDelete(service)}>
+                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(service)}>
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </div>

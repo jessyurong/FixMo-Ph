@@ -5,6 +5,7 @@ import { localDb } from "@/lib/local-db";
 import { activityService } from "@/lib/offline-api";
 import { deleteLocalAndQueue, queueSyncRecord } from "@/lib/sync-engine";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -182,17 +183,20 @@ export default function UsersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">User Management</h1>
-        <Button onClick={openAdd} className="gap-2">
-          <Plus className="h-4 w-4" /> Add User
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="User Management"
+        description="Accounts, roles, and page-level access for this device."
+        actions={
+          <Button onClick={openAdd} className="gap-2">
+            <Plus className="h-4 w-4" /> Add User
+          </Button>
+        }
+      />
 
       <Card>
-        <CardHeader className="py-4 border-b">
-          <CardTitle className="text-sm text-muted-foreground">
+        <CardHeader className="border-b border-border/60 pb-4">
+          <CardTitle className="text-sm font-medium text-muted-foreground">
             {users.length} user{users.length !== 1 ? "s" : ""} in the system
           </CardTitle>
         </CardHeader>
@@ -209,16 +213,16 @@ export default function UsersPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
               ) : users.map(u => (
                 <TableRow key={u.id}>
-                  <TableCell className="font-semibold">
+                  <TableCell className="font-medium">
                     {u.username}
                     {u.id === me?.id && <Badge variant="outline" className="ml-2 text-xs">You</Badge>}
                   </TableCell>
                   <TableCell>
                     {u.role === "admin"
-                      ? <Badge className="bg-primary gap-1"><ShieldCheck className="h-3 w-3" />Admin</Badge>
+                      ? <Badge className="gap-1"><ShieldCheck className="h-3 w-3" />Admin</Badge>
                       : <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3" />Staff</Badge>
                     }
                   </TableCell>
@@ -226,7 +230,7 @@ export default function UsersPage() {
                     {u.role === "admin"
                       ? <span className="text-sm text-muted-foreground">Full access</span>
                       : u.permissions.length === 0
-                        ? <span className="text-sm text-destructive/70">No access assigned</span>
+                        ? <span className="text-sm text-destructive/80">No access assigned</span>
                         : <div className="flex flex-wrap gap-1">
                             {u.permissions.map(p => (
                               <Badge key={p} variant="outline" className="text-xs">{PERMISSION_LABELS[p as Permission] || p}</Badge>
@@ -243,12 +247,12 @@ export default function UsersPage() {
                   </TableCell>
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(u)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(u)}>
                         <Edit className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost" size="icon"
-                        className="text-destructive hover:bg-destructive/20"
+                        className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         onClick={() => handleDelete(u)}
                         disabled={u.id === me?.id}
                       >

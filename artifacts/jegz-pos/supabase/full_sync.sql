@@ -131,6 +131,29 @@ create table if not exists public.transaction_items (
   server_updated_at timestamptz not null default now()
 );
 
+-- ─── Standalone pre-orders (records only, not sales) ───────────────────────
+create table if not exists public.pre_orders (
+  sync_id uuid primary key,
+  shop_id text not null default 'fixmo-ph',
+  pre_order_number text,
+  customer_name text,
+  customer_phone text,
+  items jsonb not null default '[]'::jsonb,
+  total numeric not null default 0,
+  deposit numeric not null default 0,
+  balance numeric not null default 0,
+  payment_method text,
+  expected_date text,
+  status text not null default 'pre_ordered',
+  notes text,
+  fulfilled_at timestamptz,
+  transaction_sync_id uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz,
+  server_updated_at timestamptz not null default now()
+);
+
 -- ─── Drawers ────────────────────────────────────────────────────────────────
 create table if not exists public.cash_drawer_entries (
   sync_id uuid primary key,
@@ -243,6 +266,7 @@ create index if not exists services_sync_pull_idx on public.services (shop_id, s
 create index if not exists technicians_sync_pull_idx on public.technicians (shop_id, server_updated_at);
 create index if not exists transactions_sync_pull_idx on public.transactions (shop_id, server_updated_at);
 create index if not exists transaction_items_sync_pull_idx on public.transaction_items (shop_id, server_updated_at);
+create index if not exists pre_orders_sync_pull_idx on public.pre_orders (shop_id, server_updated_at);
 create index if not exists cash_drawer_sync_pull_idx on public.cash_drawer_entries (shop_id, server_updated_at);
 create index if not exists gcash_drawer_sync_pull_idx on public.gcash_drawer_entries (shop_id, server_updated_at);
 create index if not exists defective_items_sync_pull_idx on public.defective_items (shop_id, server_updated_at);
@@ -256,7 +280,7 @@ do $$
 declare
   t text;
   tables text[] := array[
-    'products', 'services', 'technicians', 'transactions', 'transaction_items',
+    'products', 'services', 'technicians', 'transactions', 'transaction_items', 'pre_orders',
     'cash_drawer_entries', 'gcash_drawer_entries', 'defective_items', 'backjobs',
     'users', 'settings', 'activity_logs'
   ];
@@ -286,6 +310,7 @@ grant select, insert, update, delete on
   public.technicians,
   public.transactions,
   public.transaction_items,
+  public.pre_orders,
   public.cash_drawer_entries,
   public.gcash_drawer_entries,
   public.defective_items,

@@ -34,6 +34,7 @@ import {
 } from "@/lib/offline-api";
 import { useStorageFolder } from "@/lib/storage-folder-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -134,7 +135,7 @@ export default function SettingsPage() {
       const dataUrl = await fileToResizedLogoDataUrl(file);
       await updateSettings.mutateAsync({ data: { shopLogo: dataUrl } });
       setField("shopLogo", dataUrl);
-      toast({ title: "Logo updated", description: "Your shop logo is saved and will appear across the POS." });
+      toast({ title: "Logo updated", description: "Shop identity, sidebar, and browser tab icon now use this logo." });
     } catch (error) {
       toast({ title: errorMessage(error, "Could not update logo"), variant: "destructive" });
     } finally {
@@ -185,30 +186,26 @@ export default function SettingsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary">
-            <SettingsIcon className="h-4 w-4" />
-            System settings
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Keep FixMo PH configured for how your shop operates.
-          </p>
-        </div>
-        {isAdmin && (
-          <Button onClick={saveSettings} disabled={settingsLoading || updateSettings.isPending} className="gap-2">
-            {updateSettings.isPending ? "Saving..." : <><Save className="h-4 w-4" /> Save settings</>}
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        title="Settings"
+        eyebrow="System settings"
+        icon={SettingsIcon}
+        description="Keep FixMo PH configured for how your shop operates."
+        actions={
+          isAdmin ? (
+            <Button onClick={saveSettings} disabled={settingsLoading || updateSettings.isPending} className="gap-2">
+              {updateSettings.isPending ? "Saving..." : <><Save className="h-4 w-4" /> Save settings</>}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {isAdmin ? (
         <>
           <Card>
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Store className="h-4 w-4 text-primary" />
+                <Store className="h-4 w-4 text-muted-foreground" />
                 Shop Profile
               </CardTitle>
               <CardDescription>
@@ -292,7 +289,7 @@ export default function SettingsPage() {
           <Card>
             <CardHeader className="border-b">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Store className="h-4 w-4 text-primary" />
+                <Store className="h-4 w-4 text-muted-foreground" />
                 Store & receipt
               </CardTitle>
               <CardDescription>
@@ -327,7 +324,7 @@ export default function SettingsPage() {
             <Card>
               <CardHeader className="border-b">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <WalletCards className="h-4 w-4 text-primary" />
+                  <WalletCards className="h-4 w-4 text-muted-foreground" />
                   Payments
                 </CardTitle>
                 <CardDescription>Choose the payment methods available at checkout.</CardDescription>
@@ -364,7 +361,7 @@ export default function SettingsPage() {
             <Card>
               <CardHeader className="border-b">
                 <CardTitle className="flex items-center gap-2 text-base">
-                  <ReceiptText className="h-4 w-4 text-primary" />
+                  <ReceiptText className="h-4 w-4 text-muted-foreground" />
                   Inventory rules
                 </CardTitle>
                 <CardDescription>Simple safeguards for stock accuracy.</CardDescription>
@@ -442,7 +439,7 @@ export default function SettingsPage() {
       <Card>
         <CardHeader className="border-b">
           <CardTitle className="flex items-center gap-2 text-base">
-            <KeyRound className="h-4 w-4 text-primary" />
+            <KeyRound className="h-4 w-4 text-muted-foreground" />
             Change my password
           </CardTitle>
           <CardDescription>Use a password with at least 6 characters.</CardDescription>
@@ -520,7 +517,7 @@ function CloudSyncSection() {
     <Card>
       <CardHeader className="border-b">
         <CardTitle className="flex items-center gap-2 text-base">
-          <Cloud className="h-4 w-4 text-primary" />
+          <Cloud className="h-4 w-4 text-muted-foreground" />
           Cloud sync
         </CardTitle>
         <CardDescription>
@@ -560,21 +557,21 @@ function CloudSyncSection() {
             ) : null}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border p-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Connection</p>
-                <p className={cn("mt-1 font-semibold", status.online ? "text-emerald-600" : "text-amber-600")}>
+                <p className="text-xs text-muted-foreground">Connection</p>
+                <p className={cn("mt-1 font-semibold", status.online ? "text-success" : "text-warning")}>
                   {status.online ? "Online" : "Offline"}
                 </p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Pending changes</p>
+                <p className="text-xs text-muted-foreground">Pending changes</p>
                 <p className="mt-1 font-semibold">{status.pending}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Tracking queue</p>
+                <p className="text-xs text-muted-foreground">Tracking queue</p>
                 <p className="mt-1 font-semibold">{status.trackingPending}</p>
               </div>
               <div className="rounded-lg border p-3">
-                <p className="text-xs uppercase tracking-wide text-muted-foreground">Last sync</p>
+                <p className="text-xs text-muted-foreground">Last sync</p>
                 <p className="mt-1 truncate font-semibold" title={lastSynced}>{lastSynced}</p>
               </div>
             </div>
@@ -604,7 +601,7 @@ function PermissionBadge({ permission }: { permission: StorageFolderPermission }
     },
     prompt: {
       label: "Access needs approval",
-      cls: "border-amber-500/40 bg-amber-500/10 text-amber-700",
+      cls: "border-warning/25 bg-warning/10 text-warning",
     },
     denied: {
       label: "Access denied",
@@ -686,7 +683,7 @@ function StorageFolderSection() {
     <Card>
       <CardHeader className="border-b">
         <CardTitle className="flex items-center gap-2 text-base">
-          <FolderTree className="h-4 w-4 text-primary" />
+          <FolderTree className="h-4 w-4 text-muted-foreground" />
           Storage Folder
         </CardTitle>
         <CardDescription>
@@ -801,7 +798,7 @@ function SettingSwitch({
   return (
     <div className="flex items-start justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
-        <div className={warning ? "mt-0.5 text-amber-500" : "mt-0.5 text-primary"}>{icon}</div>
+        <div className={warning ? "mt-0.5 text-warning" : "mt-0.5 text-primary"}>{icon}</div>
         <div>
           <p className="font-medium">{label}</p>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>

@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useGetMonthlyReport, useGetTechnicianReport, useShopProfile } from "@/lib/offline-api";
 import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader, StatGroup, Stat } from "@/components/page";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -14,11 +16,11 @@ import { Printer, TrendingUp, Banknote, Wrench, Star, Trophy } from "lucide-reac
 
 type Period = "today" | "week" | "month" | "year";
 
-const AMBER = "#f59e0b";
-const GREEN = "#22c55e";
-const BLUE = "#3b82f6";
-const SLATE = "#334155";
-const MUTED = "#94a3b8";
+const AMBER = "hsl(var(--primary))";
+const GREEN = "hsl(var(--success))";
+const BLUE = "hsl(var(--info))";
+const SLATE = "hsl(var(--border))";
+const MUTED = "hsl(var(--muted-foreground))";
 
 function getMonthOptions() {
   const options = [];
@@ -160,185 +162,177 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-8">
-      <h1 className="text-2xl font-bold tracking-tight text-primary">Reports</h1>
-
-      {/* ── Monthly Report ─────────────────────────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold flex items-center gap-2">
-            <Banknote className="h-5 w-5 text-primary" /> Monthly Report
-          </h2>
-          <div className="flex items-center gap-3">
-            <select
-              className="border rounded-md px-3 py-2 text-sm bg-background text-foreground"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-            >
-              {monthOptions.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+    <div className="space-y-5">
+      <PageHeader
+        title="Reports"
+        description="Monthly sales, profit, and technician performance."
+        actions={
+          <>
+            <Select value={selectedMonth} onValueChange={setSelectedMonth}>
+              <SelectTrigger className="w-[190px]">
+                <SelectValue placeholder="Select month" />
+              </SelectTrigger>
+              <SelectContent>
+                {monthOptions.map((opt) => (
+                  <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <Button onClick={handlePrintMonthly} disabled={!monthly} className="gap-2">
               <Printer className="h-4 w-4" /> Print / PDF
             </Button>
-          </div>
-        </div>
-
-        {monthlyLoading ? (
-          <div className="text-center py-12 text-muted-foreground">Loading report...</div>
-        ) : !monthly ? (
-          <div className="text-center py-12 text-muted-foreground">No data available</div>
-        ) : (
-          <>
-            {/* Summary cards */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {[
-                { label: "Total Sales", value: formatCurrency(monthly.totalSales), color: "text-primary" },
-                { label: "Total Profit", value: formatCurrency(monthly.totalProfit), color: "text-green-500" },
-                { label: "Jobs Done", value: String(monthly.totalTransactions), color: "" },
-                { label: "Cash In", value: formatCurrency(monthly.cashTotal), color: "text-amber-500" },
-                { label: "GCash In", value: formatCurrency(monthly.gcashTotal), color: "text-blue-500" },
-                { label: "Avg/Day", value: formatCurrency(monthly.avgPerDay), color: "text-muted-foreground" },
-              ].map((s) => (
-                <Card key={s.label} className="bg-card">
-                  <CardContent className="p-4 space-y-1">
-                    <p className="text-xs text-muted-foreground uppercase tracking-wider font-medium">{s.label}</p>
-                    <p className={`text-xl font-bold ${s.color}`}>{s.value}</p>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
           </>
-        )}
+        }
+      />
+
+      {monthlyLoading ? (
+        <div className="py-12 text-center text-sm text-muted-foreground">Loading report...</div>
+      ) : !monthly ? (
+        <div className="py-12 text-center text-sm text-muted-foreground">No data available</div>
+      ) : (
+        <>
+          <div className="flex items-center gap-2">
+            <Banknote className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-sm font-medium text-muted-foreground">{monthly.monthLabel} summary</h2>
+          </div>
+          <StatGroup columns={6}>
+            <Stat label="Total Sales" value={formatCurrency(monthly.totalSales)} tone="accent" />
+            <Stat label="Total Profit" value={formatCurrency(monthly.totalProfit)} tone="success" />
+            <Stat label="Jobs Done" value={String(monthly.totalTransactions)} />
+            <Stat label="Cash In" value={formatCurrency(monthly.cashTotal)} tone="warning" />
+            <Stat label="GCash In" value={formatCurrency(monthly.gcashTotal)} tone="info" />
+            <Stat label="Avg / Day" value={formatCurrency(monthly.avgPerDay)} tone="muted" />
+          </StatGroup>
+        </>
+      )}
+
+      {/* ── Technician Performance ─────────────────────────────────── */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-2">
+          <Wrench className="h-4 w-4 text-muted-foreground" />
+          <h2 className="text-base font-semibold">Technician Performance</h2>
+        </div>
+        <Tabs value={techPeriod} onValueChange={(v) => setTechPeriod(v as Period)}>
+          <TabsList>
+            <TabsTrigger value="today">Today</TabsTrigger>
+            <TabsTrigger value="week">Week</TabsTrigger>
+            <TabsTrigger value="month">Month</TabsTrigger>
+            <TabsTrigger value="year">Year</TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
-      {/* ── Technician Performance ─────────────────────────────────── */ }
-  <div className="space-y-4">
-    <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold flex items-center gap-2">
-        <Wrench className="h-5 w-5 text-blue-500" /> Technician Performance
-      </h2>
-      <Tabs value={techPeriod} onValueChange={(v) => setTechPeriod(v as Period)}>
-        <TabsList>
-          <TabsTrigger value="today">Today</TabsTrigger>
-          <TabsTrigger value="week">Week</TabsTrigger>
-          <TabsTrigger value="month">Month</TabsTrigger>
-          <TabsTrigger value="year">Year</TabsTrigger>
-        </TabsList>
-      </Tabs>
-    </div>
-
-    {techLoading ? (
-      <div className="text-center py-8 text-muted-foreground">Loading...</div>
-    ) : techReport.length === 0 ? (
-      <div className="text-center py-8 text-muted-foreground">No completed jobs in this period</div>
-    ) : (
-      <>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {techReport.map((tech, i) => (
-            <Card key={tech.technicianId} className={`bg-card ${i === 0 ? "border-amber-500/50 border-2" : ""}`}>
-              <CardContent className="p-4 space-y-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-bold text-base flex items-center gap-1">
-                      {i === 0 && <Star className="h-4 w-4 text-amber-500 fill-amber-500" />}
+      {techLoading ? (
+        <div className="py-8 text-center text-sm text-muted-foreground">Loading...</div>
+      ) : techReport.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card py-10 text-center text-sm text-muted-foreground">
+          No completed jobs in this period
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {techReport.map((tech, i) => (
+              <div key={tech.technicianId} className="bg-card p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1.5 truncate text-sm font-medium">
+                      {i === 0 && <Trophy className="h-3.5 w-3.5 shrink-0 text-primary" />}
                       {tech.name}
                     </p>
-                    <p className="text-xs text-muted-foreground">{tech.role}</p>
+                    <p className="truncate text-xs text-muted-foreground">{tech.role}</p>
                   </div>
-                  <Badge className="bg-primary/10 text-primary text-xs">{tech.jobs} jobs</Badge>
+                  <Badge variant="secondary">{tech.jobs} jobs</Badge>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-sm">
+                <div className="mt-3 grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-xs text-muted-foreground">Sales</p>
-                    <p className="font-bold text-primary">{formatCurrency(tech.sales)}</p>
+                    <p className="text-[11px] text-muted-foreground">Sales</p>
+                    <p className="text-sm font-semibold tabular-nums text-foreground">{formatCurrency(tech.sales)}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Profit</p>
-                    <p className="font-bold text-green-500">{formatCurrency(tech.profit)}</p>
+                    <p className="text-[11px] text-muted-foreground">Profit</p>
+                    <p className="text-sm font-semibold tabular-nums text-success">{formatCurrency(tech.profit)}</p>
                   </div>
                 </div>
-                <div className="flex gap-2 text-xs text-muted-foreground">
-                  <span className="bg-amber-500/10 text-amber-600 px-2 py-0.5 rounded-full">Cash: {tech.cashJobs}</span>
-                  <span className="bg-blue-500/10 text-blue-600 px-2 py-0.5 rounded-full">GCash: {tech.gcashJobs}</span>
+                <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                  <span className="rounded-md bg-warning/10 px-1.5 py-0.5 text-warning">Cash {tech.cashJobs}</span>
+                  <span className="rounded-md bg-info/10 px-1.5 py-0.5 text-info">GCash {tech.gcashJobs}</span>
                 </div>
+              </div>
+            ))}
+          </div>
+
+          {techReport.length > 1 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Jobs vs profit</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ResponsiveContainer width="100%" height={200}>
+                  <BarChart data={techReport} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={SLATE} vertical={false} />
+                    <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 11 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: MUTED, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <Tooltip
+                      cursor={{ fill: SLATE, opacity: 0.35 }}
+                      content={({ active, payload, label }) => {
+                        if (!active || !payload?.length) return null;
+                        return (
+                          <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg">
+                            <p className="mb-1 font-semibold">{label}</p>
+                            {payload.map((p: any, i: number) => (
+                              <p key={i} style={{ color: p.color }}>{p.name}: {typeof p.value === "number" && p.name !== "Jobs" ? formatCurrency(p.value) : p.value}</p>
+                            ))}
+                          </div>
+                        );
+                      }}
+                    />
+                    <Bar dataKey="jobs" name="Jobs" fill={AMBER} radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="profit" name="Profit" fill={GREEN} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </CardContent>
             </Card>
-          ))}
-        </div>
+          )}
+        </>
+      )}
 
-        {techReport.length > 1 && (
-          <Card className="bg-card">
-            <CardHeader><CardTitle className="text-base">Jobs Comparison</CardTitle></CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={200}>
-                <BarChart data={techReport} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={SLATE} />
-                  <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: MUTED, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip
-                    content={({ active, payload, label }) => {
-                      if (!active || !payload?.length) return null;
-                      return (
-                        <div className="rounded-lg border border-border bg-card px-3 py-2 shadow-lg text-sm">
-                          <p className="font-semibold mb-1">{label}</p>
-                          {payload.map((p: any, i: number) => (
-                            <p key={i} style={{ color: p.color }}>{p.name}: {typeof p.value === "number" && p.name !== "Jobs" ? formatCurrency(p.value) : p.value}</p>
-                          ))}
-                        </div>
-                      );
-                    }}
-                  />
-                  <Bar dataKey="jobs" name="Jobs" fill={AMBER} radius={[4, 4, 0, 0]} />
-                  <Bar dataKey="profit" name="Profit" fill={GREEN} radius={[4, 4, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+      {/* Monthly technician breakdown inside monthly report */}
+      {monthly && (monthly.technicianBreakdown ?? []).length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            <h2 className="text-base font-semibold">Technician breakdown — {monthly.monthLabel}</h2>
+          </div>
+          <Card>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Technician</TableHead>
+                    <TableHead className="text-center">Jobs</TableHead>
+                    <TableHead className="text-right">Sales</TableHead>
+                    <TableHead className="text-right">Profit</TableHead>
+                    <TableHead className="text-center">Cash</TableHead>
+                    <TableHead className="text-center">GCash</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(monthly.technicianBreakdown ?? []).map((tech) => (
+                    <TableRow key={tech.technicianId}>
+                      <TableCell className="font-medium">{tech.name}</TableCell>
+                      <TableCell className="text-center"><Badge variant="secondary">{tech.jobs}</Badge></TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{formatCurrency(tech.sales)}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums text-success">{formatCurrency(tech.profit)}</TableCell>
+                      <TableCell className="text-center text-warning">{tech.cashJobs}</TableCell>
+                      <TableCell className="text-center text-info">{tech.gcashJobs}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
             </CardContent>
           </Card>
-        )}
-      </>
-    )}
-  </div>
-
-  {/* Monthly technician breakdown inside monthly report */ }
-  {
-    monthly && (monthly.technicianBreakdown ?? []).length > 0 && (
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold flex items-center gap-2">
-          <TrendingUp className="h-5 w-5 text-green-500" /> Technician Breakdown — {monthly.monthLabel}
-        </h2>
-        <Card className="bg-card">
-          <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Technician</TableHead>
-                  <TableHead className="text-center">Jobs</TableHead>
-                  <TableHead className="text-right">Sales</TableHead>
-                  <TableHead className="text-right">Profit</TableHead>
-                  <TableHead className="text-center">Cash</TableHead>
-                  <TableHead className="text-center">GCash</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(monthly.technicianBreakdown ?? []).map((tech) => (
-                  <TableRow key={tech.technicianId}>
-                    <TableCell className="font-medium">{tech.name}</TableCell>
-                    <TableCell className="text-center"><Badge className="bg-primary/10 text-primary">{tech.jobs}</Badge></TableCell>
-                    <TableCell className="text-right font-bold text-primary">{formatCurrency(tech.sales)}</TableCell>
-                    <TableCell className="text-right text-green-500 font-bold">{formatCurrency(tech.profit)}</TableCell>
-                    <TableCell className="text-center text-amber-500">{tech.cashJobs}</TableCell>
-                    <TableCell className="text-center text-blue-500">{tech.gcashJobs}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </div>
-    )
-  }
-    </div >
+        </div>
+      )}
+    </div>
   );
 }

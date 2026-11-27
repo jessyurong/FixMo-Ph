@@ -8,7 +8,8 @@ import {
   DEFAULT_REORDER_POINT,
 } from "@/lib/offline-api";
 import { formatCurrency, rankFirst } from "@/lib/utils";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -107,39 +108,43 @@ export default function InventoryPage() {
   };
 
   const deviceTypeBadge = (dt: string) => {
-    if (dt === "android") return <Badge className="bg-green-600 text-white text-[10px]">Android</Badge>;
-    if (dt === "iphone") return <Badge className="bg-gray-800 text-white text-[10px]">iPhone</Badge>;
-    return <Badge variant="secondary" className="text-[10px]">Both</Badge>;
+    if (dt === "android") return <Badge variant="success" className="text-[10px]">Android</Badge>;
+    if (dt === "iphone") return <Badge variant="secondary" className="text-[10px]">iPhone</Badge>;
+    return <Badge variant="outline" className="text-[10px]">Both</Badge>;
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Inventory</h1>
-        <Button onClick={openAdd} className="gap-2">
-          <Plus className="h-4 w-4" /> Add Product
-        </Button>
-      </div>
-
-      <Tabs value={deviceTab} onValueChange={(v) => setDeviceTab(v as DeviceTab)}>
-        <TabsList>
-          <TabsTrigger value="all">All Parts</TabsTrigger>
-          <TabsTrigger value="android">Android</TabsTrigger>
-          <TabsTrigger value="iphone">iPhone</TabsTrigger>
-        </TabsList>
-      </Tabs>
+    <div className="space-y-5">
+      <PageHeader
+        title="Inventory"
+        description="Parts and products, stock levels, and pricing in one place."
+        actions={
+          <Button onClick={openAdd} className="gap-2">
+            <Plus className="h-4 w-4" /> Add Product
+          </Button>
+        }
+      />
 
       <Card>
-        <CardContent className="p-4">
-          <div className="relative max-w-md mb-4">
-            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 border-b border-border/60 pb-4">
+          <Tabs value={deviceTab} onValueChange={(v) => setDeviceTab(v as DeviceTab)}>
+            <TabsList>
+              <TabsTrigger value="all">All Parts</TabsTrigger>
+              <TabsTrigger value="android">Android</TabsTrigger>
+              <TabsTrigger value="iphone">iPhone</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder="Search products by name or category..."
-              className="pl-8"
+              className="pl-9"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+        </CardHeader>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -155,9 +160,9 @@ export default function InventoryPage() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8">Loading...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
               ) : products.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="text-center py-8 text-muted-foreground">No products found</TableCell></TableRow>
+                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">No products found</TableCell></TableRow>
               ) : (
                 products.map((product) => {
                   const reorderPoint = (product as any).reorderPoint ?? DEFAULT_REORDER_POINT;
@@ -170,16 +175,15 @@ export default function InventoryPage() {
                   return (
                     <TableRow key={product.id}>
                       <TableCell className="font-medium">{product.name}</TableCell>
-                      <TableCell>{product.category}</TableCell>
+                      <TableCell className="text-muted-foreground">{product.category}</TableCell>
                       <TableCell>{deviceTypeBadge(product.deviceType || "both")}</TableCell>
-                      <TableCell className="text-right">{formatCurrency(cost)}</TableCell>
-                      <TableCell className="text-right font-semibold text-primary">{formatCurrency(sellingPrice)}</TableCell>
-                      <TableCell className="text-right text-green-500">{formatCurrency(sellingPrice - cost)}</TableCell>
+                      <TableCell className="text-right text-muted-foreground">{formatCurrency(cost)}</TableCell>
+                      <TableCell className="text-right font-semibold text-foreground">{formatCurrency(sellingPrice)}</TableCell>
+                      <TableCell className="text-right text-success">{formatCurrency(sellingPrice - cost)}</TableCell>
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <Badge
-                            variant={outOfStock ? "destructive" : lowStock ? "secondary" : "default"}
-                            className={lowStock ? "bg-amber-500 hover:bg-amber-600 text-white" : outOfStock ? "" : "bg-green-600 hover:bg-green-700"}
+                            variant={outOfStock ? "destructive" : lowStock ? "warning" : "secondary"}
                           >
                             {outOfStock ? "0 · OUT" : lowStock ? `${available} · LOW` : available}
                           </Badge>
@@ -189,11 +193,11 @@ export default function InventoryPage() {
                         </div>
                       </TableCell>
                       <TableCell className="text-right">
-                        <div className="flex items-center justify-end gap-2">
-                          <Button variant="ghost" size="icon" onClick={() => openEdit(product)}>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(product)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="text-destructive hover:bg-destructive/20" onClick={() => product.id && handleDelete(product.id)}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => product.id && handleDelete(product.id)}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>

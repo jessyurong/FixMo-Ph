@@ -64,6 +64,50 @@ export function validateLogoFile(file: File): string | null {
 }
 
 /**
+ * Convert a saved logo data URL into a square, centered favicon data URL.
+ * Used by the browser tab icon so uploaded logos replace the bundled icon.
+ */
+export function createFaviconDataUrl(logoDataUrl: string, size = 180): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (typeof document === 'undefined' || typeof Image === 'undefined') {
+      reject(new Error('Image processing is not available.'));
+      return;
+    }
+
+    const img = new Image();
+    img.onerror = () => reject(new Error('Invalid shop logo.'));
+    img.onload = () => {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Image processing is not supported in this browser.'));
+          return;
+        }
+
+        const padding = Math.round(size * 0.08);
+        const available = size - padding * 2;
+        const scale = Math.min(
+          available / Math.max(1, img.width),
+          available / Math.max(1, img.height),
+        );
+        const width = Math.max(1, Math.round(img.width * scale));
+        const height = Math.max(1, Math.round(img.height * scale));
+
+        ctx.clearRect(0, 0, size, size);
+        ctx.drawImage(img, (size - width) / 2, (size - height) / 2, width, height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch {
+        reject(new Error('Failed to create the favicon.'));
+      }
+    };
+    img.src = logoDataUrl;
+  });
+}
+
+/**
  * Read a logo file and downscale it to a persistent data URL.
  * The result is stored (not a temporary object URL) so it survives refresh
  * and restart once written to IndexedDB.

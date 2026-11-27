@@ -8,6 +8,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PageHeader, StatGroup, Stat } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -72,30 +73,26 @@ export default function DefectiveItemsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight text-primary">Defective Items</h1>
-        <Button onClick={() => setModalOpen(true)} variant="destructive" className="gap-2">
-          <Plus className="h-4 w-4" /> Log Defective Item
-        </Button>
-      </div>
+      <PageHeader
+        title="Defective Items"
+        description="Track damaged stock and the cost it removes from inventory."
+        actions={
+          <Button onClick={() => setModalOpen(true)} variant="destructive" className="gap-2">
+            <Plus className="h-4 w-4" /> Log Defective Item
+          </Button>
+        }
+      />
 
-      <Card className="bg-destructive/10 border-l-4 border-l-destructive shrink-0">
-        <CardContent className="p-6 flex items-center gap-4">
-          <AlertTriangle className="h-8 w-8 text-destructive" />
-          <div>
-            <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-widest">Total Inventory Loss</h2>
-            <div className="text-3xl font-black text-destructive tracking-tight">
-              {formatCurrency(totalLoss)}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <StatGroup columns={2}>
+        <Stat label="Total inventory loss" value={formatCurrency(totalLoss)} tone="danger" icon={AlertTriangle} />
+        <Stat label="Items logged" value={String(defectiveItems.length)} hint="damaged or unusable stock" icon={AlertTriangle} />
+      </StatGroup>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Defective Items Log</CardTitle>
+        <CardHeader className="border-b border-border/60 pb-4">
+          <CardTitle className="text-base">Defective items log</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
@@ -109,17 +106,17 @@ export default function DefectiveItemsPage() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8">Loading...</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
               ) : defectiveItems.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="text-center py-8 text-muted-foreground">No defective items logged</TableCell></TableRow>
+                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No defective items logged</TableCell></TableRow>
               ) : (
                 defectiveItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="text-muted-foreground">{formatDate(String(item.createdAt || ''))}</TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
-                    <TableCell className="text-center font-bold text-destructive">{item.quantity}</TableCell>
-                    <TableCell className="text-right">{formatCurrency(Number(item.costPerUnit || 0))}</TableCell>
-                    <TableCell className="text-right font-bold text-destructive">{formatCurrency(Number(item.totalLoss || 0))}</TableCell>
+                    <TableCell className="text-center font-medium text-destructive">{item.quantity}</TableCell>
+                    <TableCell className="text-right text-muted-foreground">{formatCurrency(Number(item.costPerUnit || 0))}</TableCell>
+                    <TableCell className="text-right font-medium text-destructive">{formatCurrency(Number(item.totalLoss || 0))}</TableCell>
                     <TableCell className="text-muted-foreground">{item.reason}</TableCell>
                   </TableRow>
                 ))
@@ -135,7 +132,7 @@ export default function DefectiveItemsPage() {
             <DialogTitle>Log Defective Item</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
-            <div className="bg-amber-500/10 text-amber-500 p-3 rounded text-sm mb-4">
+            <div className="mb-4 rounded-lg border border-warning/20 bg-warning/10 p-3 text-sm text-warning">
               Logging a defective item will automatically deduct the quantity from inventory stock.
             </div>
             <div className="space-y-2">

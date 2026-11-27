@@ -4,6 +4,7 @@ import { useGetDashboard, useShopProfile } from "@/lib/offline-api";
 import {
   LayoutDashboard,
   ShoppingCart,
+  ShoppingBag,
   Package,
   Wrench,
   Users,
@@ -22,6 +23,7 @@ import {
   Contact,
   Settings,
   ClipboardList,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -36,38 +38,65 @@ type NavItem = {
   adminOnly?: boolean;
 };
 
-const navItems: NavItem[] = [
-  { href: "/",             label: "Dashboard",      icon: LayoutDashboard },
-  { href: "/pos",          label: "Point of Sale",  icon: ShoppingCart,   permission: "pos" },
-  { href: "/inventory",    label: "Inventory",      icon: Package,         permission: "inventory" },
-  { href: "/services",     label: "Labor Services", icon: Wrench,          permission: "services" },
-  { href: "/technicians",  label: "Technicians",    icon: Users,           permission: "technicians" },
-  { href: "/transactions", label: "Transactions",   icon: Receipt,         permission: "transactions" },
-  { href: "/customers",   label: "Customers",       icon: Contact,         permission: "transactions" },
-  { href: "/drawer",       label: "Drawer",         icon: Wallet,          permission: "cash_drawer" },
-  { href: "/reports",      label: "Reports",        icon: BarChart2,       permission: "transactions" },
-  { href: "/defective",    label: "Defective Items",icon: AlertTriangle,   permission: "defective_items" },
-  { href: "/backjobs",     label: "Backjobs",       icon: RotateCcw,       permission: "backjobs" },
-  { href: "/users",        label: "User Management",icon: UserCog,         adminOnly: true },
-  { href: "/activity",     label: "Activity Log",   icon: ClipboardList,  adminOnly: true },
-  // Backup & Restore is intentionally hidden from the sidebar (direct URL /backup only,
-  // admin + password re-auth required) so staff can't discover or open it.
-  { href: "/settings",     label: "Settings",        icon: Settings },
+type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
+const navGroups: NavGroup[] = [
+  {
+    label: "Main",
+    items: [
+      { href: "/", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/pos", label: "Point of Sale", icon: ShoppingCart, permission: "pos" },
+    ],
+  },
+  {
+    label: "Catalog",
+    items: [
+      { href: "/inventory", label: "Inventory", icon: Package, permission: "inventory" },
+      { href: "/services", label: "Labor Services", icon: Wrench, permission: "services" },
+      { href: "/technicians", label: "Technicians", icon: Users, permission: "technicians" },
+    ],
+  },
+  {
+    label: "Records",
+    items: [
+      { href: "/transactions", label: "Transactions", icon: Receipt, permission: "transactions" },
+      { href: "/pre-orders", label: "Pre-Orders", icon: ShoppingBag, permission: "transactions" },
+      { href: "/customers", label: "Customers", icon: Contact, permission: "transactions" },
+      { href: "/reports", label: "Reports", icon: BarChart2, permission: "transactions" },
+      { href: "/drawer", label: "Drawer", icon: Wallet, permission: "cash_drawer" },
+      { href: "/defective", label: "Defective Items", icon: AlertTriangle, permission: "defective_items" },
+      { href: "/backjobs", label: "Backjobs", icon: RotateCcw, permission: "backjobs" },
+    ],
+  },
+  {
+    label: "Admin",
+    items: [
+      { href: "/users", label: "User Management", icon: UserCog, adminOnly: true },
+      { href: "/activity", label: "Activity Log", icon: ClipboardList, adminOnly: true },
+      // Backup & Restore is intentionally hidden from the sidebar (direct URL /backup only,
+      // admin + password re-auth required) so staff can't discover or open it.
+      { href: "/settings", label: "Settings", icon: Settings },
+    ],
+  },
 ];
 
 type ThemeOption = { id: Theme; label: string; dot: string };
 
 const THEMES: ThemeOption[] = [
-  { id: "dark",    label: "Dark",         dot: "bg-slate-800 ring-2 ring-amber-500" },
-  { id: "white",   label: "White",        dot: "bg-white ring-2 ring-amber-400 border border-gray-200" },
-  { id: "warm",    label: "Warm",         dot: "bg-amber-100 ring-2 ring-orange-500" },
-  { id: "skyblue", label: "Sky Blue",     dot: "bg-sky-200 ring-2 ring-sky-500" },
-  { id: "violet",  label: "Light Violet", dot: "bg-violet-200 ring-2 ring-violet-500" },
+  { id: "dark", label: "Dark", dot: "bg-slate-800 ring-1 ring-white/20" },
+  { id: "white", label: "White", dot: "bg-white ring-1 ring-slate-300" },
+  { id: "warm", label: "Warm", dot: "bg-amber-200 ring-1 ring-orange-400" },
+  { id: "skyblue", label: "Sky Blue", dot: "bg-sky-200 ring-1 ring-sky-400" },
+  { id: "violet", label: "Light Violet", dot: "bg-violet-200 ring-1 ring-violet-400" },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
   const { data: dashboard } = useGetDashboard();
   const { theme, setTheme } = useTheme();
@@ -80,6 +109,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     return () => clearInterval(timer);
   }, []);
 
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location]);
+
   const timeString = new Intl.DateTimeFormat("en-PH", {
     timeZone: "Asia/Manila",
     hour: "2-digit",
@@ -91,133 +124,223 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const lowStockCount = dashboard?.lowStockCount || 0;
   const pendingCount = dashboard?.pendingCount || 0;
 
-  const visibleNav = navItems.filter(item => {
-    if (item.adminOnly) return user?.role === "admin";
-    if (!item.permission) return true;
-    return hasPermission(user, item.permission);
-  });
+  const visibleGroups = navGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => {
+        if (item.adminOnly) return user?.role === "admin";
+        if (!item.permission) return true;
+        return hasPermission(user, item.permission);
+      }),
+    }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className="flex min-h-[100dvh] bg-background">
+      {/* Mobile backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <aside
         className={cn(
-          "flex flex-col border-r bg-card transition-all duration-300 relative",
-          collapsed ? "w-16" : "w-64"
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width,transform] duration-300 lg:static lg:translate-x-0",
+          mobileOpen ? "translate-x-0" : "-translate-x-full",
+          collapsed ? "lg:w-[68px]" : "lg:w-60",
         )}
       >
-        {/* Header */}
-        <div className="flex h-16 items-center justify-between gap-2 px-4 border-b shrink-0">
-          {!collapsed ? (
-            <span className="flex min-w-0 items-center gap-2">
-              {shopProfile.logo && (
-                <img src={shopProfile.logo} alt={shopProfile.name} className="h-7 w-7 shrink-0 rounded-md object-contain" />
-              )}
-              <span className="font-bold text-primary truncate text-sm">{shopProfile.name}</span>
-            </span>
-          ) : (
-            shopProfile.logo && (
-              <img src={shopProfile.logo} alt={shopProfile.name} className="h-7 w-7 shrink-0 rounded-md object-contain" />
-            )
-          )}
-          <Button variant="ghost" size="icon" onClick={() => setCollapsed(!collapsed)} className="shrink-0">
-            <Menu className="h-5 w-5" />
+        {/* Brand */}
+        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+            {shopProfile.logo ? (
+              <img
+                src={shopProfile.logo}
+                alt={shopProfile.name}
+                className="h-8 w-8 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
+                <Wrench className="h-4 w-4" />
+              </div>
+            )}
+            {!collapsed && (
+              <span className="truncate text-sm font-semibold text-foreground">
+                {shopProfile.name}
+              </span>
+            )}
+          </div>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setCollapsed((value) => !value)}
+            className="hidden h-8 w-8 shrink-0 text-muted-foreground lg:inline-flex"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileOpen(false)}
+            className="h-8 w-8 shrink-0 text-muted-foreground lg:hidden"
+            title="Close menu"
+          >
+            <X className="h-4 w-4" />
           </Button>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 space-y-0.5 p-2 overflow-y-auto">
-          {visibleNav.map((item) => {
-            const isActive = location === item.href;
-            const isInventory = item.href === "/inventory";
-            const isTransactions = item.href === "/transactions";
+        <nav className="flex-1 space-y-4 overflow-y-auto px-2 py-3">
+          {visibleGroups.map((group) => (
+            <div key={group.label}>
+              {!collapsed && (
+                <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                  {group.label}
+                </p>
+              )}
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const isActive = location === item.href;
+                  const isInventory = item.href === "/inventory";
+                  const isTransactions = item.href === "/transactions";
 
-            return (
-              <Link key={item.href} href={item.href}>
-                <div
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors cursor-pointer",
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  <item.icon className="h-5 w-5 shrink-0" />
-                  {!collapsed && (
-                    <div className="flex flex-1 items-center justify-between">
-                      <span>{item.label}</span>
-                      {isInventory && lowStockCount > 0 && (
-                        <span className="bg-destructive text-destructive-foreground text-xs px-1.5 py-0.5 rounded-full">
-                          {lowStockCount}
-                        </span>
-                      )}
-                      {isTransactions && pendingCount > 0 && (
-                        <span className="bg-amber-500 text-white text-xs px-1.5 py-0.5 rounded-full flex items-center gap-0.5">
-                          <Clock3 className="h-3 w-3" />{pendingCount}
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-              </Link>
-            );
-          })}
+                  return (
+                    <Link key={item.href} href={item.href}>
+                      <div
+                        className={cn(
+                          "group relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                          isActive
+                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                            : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                        )}
+                        title={collapsed ? item.label : undefined}
+                      >
+                        {isActive && (
+                          <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" />
+                        )}
+                        <item.icon
+                          className={cn(
+                            "h-4 w-4 shrink-0",
+                            isActive ? "text-primary" : "text-muted-foreground/80",
+                          )}
+                        />
+                        {!collapsed && (
+                          <>
+                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                            {isInventory && lowStockCount > 0 && (
+                              <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
+                                {lowStockCount}
+                              </span>
+                            )}
+                            {isTransactions && pendingCount > 0 && (
+                              <span className="flex items-center gap-0.5 rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+                                <Clock3 className="h-3 w-3" />
+                                {pendingCount}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* Theme Picker */}
-        <div className="px-2 pb-2 shrink-0 relative">
+        <div className="relative shrink-0 px-2 pb-1">
           <button
-            onClick={() => setThemePickerOpen((o) => !o)}
+            onClick={() => setThemePickerOpen((open) => !open)}
             className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 w-full text-sm font-medium transition-colors",
-              "hover:bg-muted text-muted-foreground hover:text-foreground"
+              "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+              "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+              collapsed && "justify-center",
             )}
-            title="Change Theme"
+            title="Change theme"
           >
-            <Palette className="h-5 w-5 shrink-0" />
+            <Palette className="h-4 w-4 shrink-0" />
             {!collapsed && (
-              <span className="flex-1 text-left">
-                Theme: <span className="text-foreground font-semibold">{currentTheme.label}</span>
+              <span className="flex-1 text-left text-sm">
+                Theme:{" "}
+                <span className="font-semibold text-foreground">
+                  {currentTheme.label}
+                </span>
               </span>
             )}
           </button>
 
           {themePickerOpen && (
-            <div className={cn(
-              "absolute z-50 bg-card border border-border rounded-xl shadow-xl p-3 w-52",
-              collapsed ? "left-16 bottom-0" : "left-2 bottom-full mb-2"
-            )}>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2 px-1">Choose Theme</p>
-              <div className="space-y-1">
-                {THEMES.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => { setTheme(t.id); setThemePickerOpen(false); }}
-                    className={cn(
-                      "flex items-center gap-3 w-full rounded-lg px-2 py-1.5 text-sm transition-colors",
-                      theme === t.id ? "bg-primary text-primary-foreground font-semibold" : "hover:bg-muted text-foreground"
-                    )}
-                  >
-                    <span className={cn("h-4 w-4 rounded-full shrink-0", t.dot)} />
-                    {t.label}
-                  </button>
-                ))}
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setThemePickerOpen(false)}
+                aria-hidden="true"
+              />
+              <div
+                className={cn(
+                  "absolute z-50 w-52 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-xl",
+                  collapsed ? "bottom-0 left-14" : "bottom-full left-2 mb-2",
+                )}
+              >
+                <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Appearance
+                </p>
+                <div className="space-y-0.5">
+                  {THEMES.map((option) => (
+                    <button
+                      key={option.id}
+                      onClick={() => {
+                        setTheme(option.id);
+                        setThemePickerOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-sm transition-colors",
+                        theme === option.id
+                          ? "bg-muted font-semibold text-foreground"
+                          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-4 w-4 shrink-0 rounded-full",
+                          option.dot,
+                        )}
+                      />
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            </>
           )}
         </div>
 
-        {/* User Info + Logout */}
-        <div className="border-t px-2 py-2 shrink-0">
-          <div className={cn(
-            "flex items-center gap-2 rounded-lg px-3 py-2",
-            collapsed ? "justify-center" : "justify-between"
-          )}>
+        {/* User + Clock */}
+        <div className="shrink-0 border-t border-sidebar-border p-2">
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-lg px-1.5 py-1.5",
+              collapsed ? "justify-center" : "justify-between",
+            )}
+          >
             {!collapsed && user && (
-              <div className="flex items-center gap-2 min-w-0">
-                <Shield className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                  <Shield className="h-3.5 w-3.5" />
+                </div>
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold truncate">{user.username}</p>
-                  <p className="text-xs text-muted-foreground capitalize">{user.role}</p>
+                  <p className="truncate text-sm font-medium leading-tight">
+                    {user.username}
+                  </p>
+                  <p className="truncate text-[11px] capitalize leading-tight text-muted-foreground">
+                    {user.role}
+                  </p>
                 </div>
               </div>
             )}
@@ -226,23 +349,52 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               size="icon"
               title="Logout"
               onClick={logout}
-              className="shrink-0 text-muted-foreground hover:text-destructive hover:bg-destructive/10"
+              className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
             >
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
-        </div>
-
-        {/* Clock */}
-        <div className="px-4 pb-4 text-sm text-muted-foreground flex items-center justify-center gap-2 shrink-0">
-          <Clock className="h-4 w-4 shrink-0" />
-          {!collapsed && <span>{timeString}</span>}
+          {!collapsed && (
+            <div className="flex items-center justify-center gap-1.5 px-2 pb-1 pt-1 text-[11px] tabular-nums text-muted-foreground">
+              <Clock className="h-3 w-3 shrink-0" />
+              <span>{timeString}</span>
+            </div>
+          )}
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col overflow-hidden">
-        <div className="flex-1 overflow-auto p-6 lg:p-8">
-          {children}
+      <main className="flex min-w-0 flex-1 flex-col">
+        {/* Mobile top bar */}
+        <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur lg:hidden">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setMobileOpen(true)}
+            className="h-9 w-9"
+            title="Open menu"
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            {shopProfile.logo ? (
+              <img
+                src={shopProfile.logo}
+                alt={shopProfile.name}
+                className="h-7 w-7 shrink-0 rounded-md object-contain"
+              />
+            ) : (
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+                <Wrench className="h-3.5 w-3.5" />
+              </div>
+            )}
+            <span className="truncate text-sm font-semibold">
+              {shopProfile.name}
+            </span>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-auto p-4 sm:p-6 lg:p-7">
+          <div className="mx-auto w-full max-w-[1500px]">{children}</div>
         </div>
       </main>
     </div>

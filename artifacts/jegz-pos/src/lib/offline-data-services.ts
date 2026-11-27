@@ -31,7 +31,11 @@ import type {
   MonthlyDay,
   MonthlyReport,
   NewDefectiveItem,
+  NewPreOrder,
   NewTransactionItem,
+  PreOrder,
+  PreOrderItem,
+  PreOrderStatus,
   Product,
   Service,
   Settings,
@@ -68,7 +72,11 @@ export type {
   MonthlyDay,
   MonthlyReport,
   NewDefectiveItem,
+  NewPreOrder,
   NewTransactionItem,
+  PreOrder,
+  PreOrderItem,
+  PreOrderStatus,
   Product,
   RepairStatus,
   Service,
@@ -82,7 +90,7 @@ export type {
   TRANSACTION_STATUSES,
 } from './db-types';
 
-export { REPAIR_STATUSES } from './db-types';
+export { PRE_ORDER_STATUSES, REPAIR_STATUSES } from './db-types';
 
 // ─── Shared helpers ─────────────────────────────────────────────────────────
 export const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -263,6 +271,31 @@ export async function generateJobNumber(): Promise<string> {
     seq += 1;
     await localDb.meta.put({ key: counterKey, value: seq, updatedAt: nowISO() } as any);
     return `JEGZ-${year}-${String(seq).padStart(6, '0')}`;
+  });
+}
+
+/** Readable standalone pre-order number, e.g. PO-2026-000001. */
+export async function generatePreOrderNumber(): Promise<string> {
+  const year = new Date().getFullYear();
+  const counterKey = `preOrderSeqGlobal_${year}`;
+  return localDb.transaction('rw', localDb.meta, localDb.preOrders, async () => {
+    const meta = await localDb.meta.get(counterKey);
+    let seq =
+      typeof meta?.value === 'number' && Number.isFinite(meta.value) ? meta.value : 0;
+    if (!meta) {
+      const prefix = `PO-${year}-`;
+      const existing = await localDb.preOrders.toArray();
+      for (const row of existing) {
+        const pon = String(row.preOrderNumber || '');
+        if (pon.startsWith(prefix)) {
+          const n = parseInt(pon.slice(prefix.length), 10);
+          if (Number.isFinite(n) && n > seq) seq = n;
+        }
+      }
+    }
+    seq += 1;
+    await localDb.meta.put({ key: counterKey, value: seq, updatedAt: nowISO() } as any);
+    return `PO-${year}-${String(seq).padStart(6, '0')}`;
   });
 }
 
@@ -1999,6 +2032,89 @@ function getSalesTrend(
     .map(([date, stats]) => ({ date, ...stats }))
     .slice(0, 30);
 }
+
+// ─── Standalone pre-orders ─────────────────────────────────────────────────
+/**
+ * Pre-orders are deliberately separate from jobs: they never create a
+ * transaction, reserve/deduct stock, or write to a cash drawer. Deposits are
+ * stored as information only.
+ */
+function normalizePreOrderRow(row: PreOrder): PreOrder {
+  const total = round2(Number(row.total) || 0);
+  const deposit = round2(Number(row.deposit) || 0);
+  return {
+    ...row,
+    total,
+    deposit,
+    balance: round2(Math.max(0, total - deposit)),
+  };
+}
+
+export const preOrderService = {
+  async list(): Promise<PreOrder[]> {
+    const rows = await localDb.preOrders.toArray();
+    return rows
+      .filter((row) => !row.deletedAt)
+      .map(normalizePreOrderRow)
+      .sort((a, b) => {
+        const ta = new Date(a.createdAt || 0).getTime();
+        const tb = new Date(b.createdAt || 0).getTime();
+        return tb - ta;
+      });
+  },
+
+  async get(id: number): Promise<PreOrder | undefined> {
+    const row = await localDb.preOrders.get(id);
+    return row && !row.deletedAt ? normalizePreOrderRow(row) : undefined;
+  },
+
+  async create(input: NewPreOrder): Promise<PreOrder> {
+    const now = nowISO();
+    const preOrderNumber = input.preOrderNumber || (await generatePreOrderNumber());
+    const base = normalizePreOrderRow({
+      ...input,
+      id: 0,
+      preOrderNumber,
+      status: (input.status || 'pre_ordered') as PreOrderStatus,
+      items: Array.isArray(input.items) ? input.items : [],
+      createdAt: now,
+      updatedAt: now,
+    });
+    const { id: _id, ...record } = base;
+    const newId = await localDb.preOrders.add(record as any);
+    await queueSyncRecord('preOrders', newId);
+    return { ...base, id: newId };
+  },
+
+  async update(id: number, patch: Partial<PreOrder>): Promise<void> {
+    const existing = await localDb.preOrders.get(id);
+    if (!existing) throw new Error('Pre-order not found');
+    const merged = normalizePreOrderRow({
+      ...existing,
+      ...patch,
+      id,
+      updatedAt: nowISO(),
+    } as PreOrder);
+    await localDb.preOrders.update(id, merged as any);
+    await queueSyncRecord('preOrders', id);
+  },
+
+  async setStatus(id: number, status: PreOrderStatus): Promise<void> {
+    const existing = await localDb.preOrders.get(id);
+    if (!existing) throw new Error('Pre-order not found');
+    const now = nowISO();
+    await localDb.preOrders.update(id, {
+      status,
+      fulfilledAt: status === 'completed' ? existing.fulfilledAt || now : existing.fulfilledAt,
+      updatedAt: now,
+    } as any);
+    await queueSyncRecord('preOrders', id);
+  },
+
+  async delete(id: number): Promise<void> {
+    await deleteLocalAndQueue('preOrders', id);
+  },
+};
 
 // ─── Activity / audit log ───────────────────────────────────────────────────
 // Fire-and-forget: logging must never break the underlying business action.
