@@ -136,7 +136,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     .filter((group) => group.items.length > 0);
 
   return (
-    <div className="flex min-h-[100dvh] bg-background">
+    <div className="flex h-[100dvh] min-h-0 overflow-hidden bg-background">
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div
@@ -363,7 +363,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <main className="flex min-w-0 flex-1 flex-col">
+      <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Mobile top bar */}
         <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur lg:hidden">
           <Button
@@ -393,8 +393,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <div className="flex-1 overflow-auto p-4 sm:p-6 lg:p-7">
-          <div className="mx-auto w-full max-w-[1500px]">{children}</div>
+        <div
+          className={cn(
+            "min-h-0 flex-1 p-4 sm:p-6 lg:p-7",
+            location === "/pos" ? "overflow-hidden" : "overflow-auto",
+          )}
+        >
+          <div className="mx-auto h-full w-full max-w-[1500px]">{children}</div>
         </div>
       </main>
     </div>

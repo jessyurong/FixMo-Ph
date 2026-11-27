@@ -703,7 +703,8 @@ export default function PosPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
+      <div className="shrink-0 space-y-4">
       <PageHeader
         title="Point of Sale"
         description={
@@ -744,11 +745,12 @@ export default function PosPage() {
           </div>
         </div>
       )}
+      </div>
 
-      <div className="flex flex-col gap-5 xl:flex-row">
+      <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_380px] xl:overflow-hidden">
         {/* LEFT SIDE */}
-        <div className="min-w-0 flex-1 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <div className="flex min-h-0 min-w-0 flex-col">
+          <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -777,6 +779,7 @@ export default function PosPage() {
               No {activeTab} found{loading ? " — still loading..." : ""}
             </div>
           ) : (
+            <div className="min-h-[240px] flex-1 overflow-y-auto pr-1 xl:min-h-0">
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {displayItems.map((item: any) => {
                 const itemId = item.id ?? item._id ?? item.name;
@@ -858,12 +861,13 @@ export default function PosPage() {
                 );
               })}
             </div>
+            </div>
           )}
         </div>
 
         {/* CART */}
-        <Card className="w-full lg:sticky lg:top-6 lg:w-[380px] lg:self-start xl:w-[420px]">
-          <CardHeader className="pb-4">
+        <Card className="flex min-h-[420px] w-full flex-col overflow-hidden xl:min-h-0 xl:w-[420px]">
+          <CardHeader className="shrink-0 pb-4">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShoppingCart className="h-4 w-4 text-muted-foreground" /> Current Sale
@@ -876,7 +880,7 @@ export default function PosPage() {
             </div>
           </CardHeader>
 
-          <CardContent className="space-y-4">
+          <CardContent className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden">
             {cart.length === 0 ? (
               <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
                 <ShoppingCart className="h-6 w-6 text-muted-foreground/60" />
@@ -884,7 +888,7 @@ export default function PosPage() {
               </div>
             ) : (
               <>
-                <div className="max-h-[380px] divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
+                <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
                   {cart.map((item) => (
                     <div key={`${item.type}-${item.id}-${item.isPreOrder ? "po" : "std"}`} className="p-3">
                       <div className="flex gap-2">
@@ -933,6 +937,7 @@ export default function PosPage() {
                   ))}
                 </div>
 
+                <div className="shrink-0 space-y-3">
                 <Separator />
 
                 <div className="space-y-2">
@@ -963,6 +968,7 @@ export default function PosPage() {
                 >
                   <Tag className="h-4 w-4" /> Record as Pre-order
                 </Button>
+                </div>
               </>
             )}
           </CardContent>
