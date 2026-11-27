@@ -155,7 +155,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       >
         {/* Brand */}
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-3">
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => collapsed && setCollapsed(false)}
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-2.5 text-left",
+              collapsed && "cursor-pointer",
+            )}
+            title={collapsed ? "Expand sidebar" : undefined}
+            disabled={!collapsed}
+          >
             {shopProfile.logo ? (
               <img
                 src={shopProfile.logo}
@@ -172,16 +181,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {shopProfile.name}
               </span>
             )}
-          </div>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setCollapsed((value) => !value)}
-            className="hidden h-8 w-8 shrink-0 text-muted-foreground lg:inline-flex"
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            <Menu className="h-4 w-4" />
-          </Button>
+          </button>
+          {!collapsed && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setCollapsed(true)}
+              className="hidden h-8 w-8 shrink-0 text-muted-foreground lg:inline-flex"
+              title="Collapse sidebar"
+            >
+              <Menu className="h-4 w-4" />
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon"
