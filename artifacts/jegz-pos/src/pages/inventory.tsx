@@ -18,9 +18,11 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Plus, Edit, Trash2 } from "lucide-react";
+import { Search, Plus, Edit, Trash2, ImagePlus, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
+import { ItemThumb } from "@/components/item-image";
 
 type DeviceTab = "all" | "android" | "iphone";
 
@@ -46,6 +48,7 @@ export default function InventoryPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -55,11 +58,12 @@ export default function InventoryPage() {
     sellingPrice: 0,
     stock: 0,
     reorderPoint: DEFAULT_REORDER_POINT,
+    image: "",
   });
 
   const openAdd = () => {
     setEditingId(null);
-    setFormData({ name: "", category: "", deviceType: "both", cost: 0, sellingPrice: 0, stock: 0, reorderPoint: DEFAULT_REORDER_POINT });
+    setFormData({ name: "", category: "", deviceType: "both", cost: 0, sellingPrice: 0, stock: 0, reorderPoint: DEFAULT_REORDER_POINT, image: "" });
     setModalOpen(true);
   };
 
@@ -73,8 +77,29 @@ export default function InventoryPage() {
       sellingPrice: product.sellingPrice,
       stock: product.stock,
       reorderPoint: product.reorderPoint ?? DEFAULT_REORDER_POINT,
+      image: product.image || "",
     });
     setModalOpen(true);
+  };
+
+  const handleImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setImageUploading(true);
+    try {
+      const dataUrl = await fileToResizedImageDataUrl(file);
+      setFormData((current) => ({ ...current, image: dataUrl }));
+    } catch (error) {
+      toast({
+        title: "Could not add image",
+        description: error instanceof Error ? error.message : "Please try another file.",
+        variant: "destructive",
+      });
+    } finally {
+      setImageUploading(false);
+    }
   };
 
   const handleSave = () => {
@@ -174,7 +199,12 @@ export default function InventoryPage() {
                   const sellingPrice = (product as any).sellingPrice ?? product.price ?? 0;
                   return (
                     <TableRow key={product.id}>
-                      <TableCell className="font-medium">{product.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                          <ItemThumb src={product.image} kind="product" alt={product.name} />
+                          <span>{product.name}</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-muted-foreground">{product.category}</TableCell>
                       <TableCell>{deviceTypeBadge(product.deviceType || "both")}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{formatCurrency(cost)}</TableCell>
@@ -217,6 +247,45 @@ export default function InventoryPage() {
             <DialogTitle>{editingId ? "Edit Product" : "Add New Product"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            <div className="flex items-center gap-4">
+              <ItemThumb src={formData.image} kind="product" alt="Product preview" className="h-16 w-16" />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  accept={ITEM_IMAGE_ACCEPT_ATTR}
+                  className="hidden"
+                  id="product-image-input"
+                  onChange={handleImageChange}
+                  disabled={imageUploading}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => document.getElementById("product-image-input")?.click()}
+                  disabled={imageUploading}
+                  className="gap-2"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  {imageUploading ? "Processing..." : formData.image ? "Change Image" : "Add Image"}
+                </Button>
+                {formData.image && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFormData({ ...formData, image: "" })}
+                    disabled={imageUploading}
+                    className="gap-1 text-destructive hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" /> Remove
+                  </Button>
+                )}
+                <p className="w-full text-xs text-muted-foreground">
+                  PNG, JPG, or WEBP (max 5 MB). Resized automatically for fast offline loading.
+                </p>
+              </div>
+            </div>
             <div className="space-y-2">
               <Label>Product Name</Label>
               <Input value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. LCD Screen iPhone 13" />
@@ -264,7 +333,7 @@ export default function InventoryPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={createProduct.isPending || updateProduct.isPending}>Save Product</Button>
+            <Button onClick={handleSave} disabled={createProduct.isPending || updateProduct.isPending || imageUploading}>Save Product</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

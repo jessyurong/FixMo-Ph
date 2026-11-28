@@ -95,7 +95,7 @@ function ChartTooltip({
   );
 }
 
-type TrendPoint = { date: string; sales: number; profit: number };
+type TrendPoint = { date: string; sales: number; profit: number; transactions: number };
 
 type CandlePoint = TrendPoint & {
   open: number;
@@ -114,6 +114,7 @@ function toCandles(rows: TrendPoint[]): CandlePoint[] {
       date: point.date,
       sales,
       profit,
+      transactions: Number(point.transactions) || 0,
       open,
       close: sales,
       high: Math.max(open, sales),

@@ -27,6 +27,11 @@ import {
 import { newSyncId } from './sync-id';
 
 const PAGE_SIZE = 500;
+/** Catalog rows carry image data URLs, so pull them in smaller pages. */
+const IMAGE_PAGE_SIZE = 50;
+/** Keep upsert requests comfortably below API gateway payload limits. */
+const MAX_PUSH_BYTES = 700 * 1024;
+const MAX_PUSH_ROWS = 100;
 const FLUSH_THROTTLE_MS = 10_000;
 const LAST_PULLED_KEY = 'sync.lastPulledAt';
 const NEEDS_INITIAL_UPLOAD_KEY = 'sync.needsInitialUpload';
@@ -284,6 +289,7 @@ export function toCloudRow(
         reorder_point: num(row.reorderPoint),
         sku: str(row.sku),
         device_type: str(row.deviceType),
+        image: str(row.image),
       };
     case 'services':
       return {
@@ -295,6 +301,7 @@ export function toCloudRow(
         duration: num(row.duration),
         category: str(row.category),
         active: row.active !== false,
+        image: str(row.image),
       };
     case 'technicians':
       return {
@@ -488,6 +495,7 @@ export function fromCloudRow(
         reorderPoint: num(row.reorder_point) ?? undefined,
         sku: str(row.sku) ?? undefined,
         deviceType: str(row.device_type) ?? undefined,
+        image: str(row.image) ?? undefined,
       };
     case 'services':
       return {
@@ -499,6 +507,7 @@ export function fromCloudRow(
         duration: num(row.duration) ?? undefined,
         category: str(row.category) ?? undefined,
         active: row.active !== false,
+        image: str(row.image) ?? undefined,
       };
     case 'technicians':
       return {
@@ -725,6 +734,7 @@ async function pullTable(
   maps: RefMaps,
 ): Promise<void> {
   const cloudTable = CLOUD_TABLE[tableName];
+  const pageSize = tableName === 'products' || tableName === 'services' ? IMAGE_PAGE_SIZE : PAGE_SIZE;
   let offset = 0;
 
   for (;;) {
@@ -734,14 +744,14 @@ async function pullTable(
       .eq('shop_id', SUPABASE_SHOP_ID)
       .gt('server_updated_at', since)
       .order('server_updated_at', { ascending: true })
-      .range(offset, offset + PAGE_SIZE - 1);
+      .range(offset, offset + pageSize - 1);
 
     if (error) throw error;
     if (!data || data.length === 0) break;
 
     await applyRemoteRows(tableName, data as LocalRow[], maps);
     offset += data.length;
-    if (data.length < PAGE_SIZE) break;
+    if (data.length < pageSize) break;
   }
 }
 
@@ -848,6 +858,38 @@ async function markOutboxFailure(entry: SyncOutboxEntry, error: unknown): Promis
   });
 }
 
+/**
+ * Split queued rows into batches bounded by both row count and approximate
+ * JSON size. Catalog images are data URLs, so a plain 100-row batch could
+ * exceed the API gateway's request body limit.
+ */
+function chunkOutbox(entries: SyncOutboxEntry[]): SyncOutboxEntry[][] {
+  const chunks: SyncOutboxEntry[][] = [];
+  let current: SyncOutboxEntry[] = [];
+  let currentBytes = 0;
+
+  for (const entry of entries) {
+    let entryBytes = 0;
+    try {
+      entryBytes = JSON.stringify(entry.payload).length;
+    } catch {
+      entryBytes = 0;
+    }
+    if (
+      current.length > 0 &&
+      (current.length >= MAX_PUSH_ROWS || currentBytes + entryBytes > MAX_PUSH_BYTES)
+    ) {
+      chunks.push(current);
+      current = [];
+      currentBytes = 0;
+    }
+    current.push(entry);
+    currentBytes += entryBytes;
+  }
+  if (current.length > 0) chunks.push(current);
+  return chunks;
+}
+
 export function flushSyncOutbox(force = false): Promise<void> {
   if (flushPromise) return flushPromise;
   if (!isSupabaseConfigured()) return Promise.resolve();
@@ -879,9 +921,7 @@ export function flushSyncOutbox(force = false): Promise<void> {
     for (const [table, group] of groups) {
       const cloudTable = CLOUD_TABLE[table];
 
-      for (let offset = 0; offset < group.length; offset += 100) {
-        const chunk = group.slice(offset, offset + 100);
-
+      for (const chunk of chunkOutbox(group)) {
         let remoteRows: Array<Record<string, unknown>> = [];
         try {
           const { data, error } = await client

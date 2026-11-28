@@ -77,6 +77,8 @@ On the first launch after this update, Dexie upgrades to v6 and:
 
 A fresh second/third device pulls the existing cloud database **before** demo seeding, so it does not upload demo products on top of the real catalog.
 
+**Catalog images:** product and service photos are uploaded in the POS, resized to a compressed data URL, and stored locally in IndexedDB. They sync through `products.image` and `services.image`. For a database created before this feature, re-run [`supabase/full_sync.sql`](./supabase/full_sync.sql) in the SQL Editor — the idempotent `alter table ... add column if not exists image text` statements add the columns without touching existing data. Push requests are automatically split by payload size so image-heavy catalogs stay within API limits.
+
 ## 6) Offline behavior
 
 - Local writes always succeed first, even offline.

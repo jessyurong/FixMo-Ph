@@ -396,7 +396,7 @@ export interface Dashboard {
   outstandingTotal?: number;
   preOrderSales?: number;
   preOrderCount?: number;
-  salesTrend: Array<{ date: string; sales: number; profit: number }>;
+  salesTrend: Array<{ date: string; sales: number; profit: number; transactions: number }>;
   topServices: Array<{ name: string; count: number; revenue: number }>;
   topProducts: Array<{ name: string; count: number; revenue: number }>;
   recentTransactions: Transaction[];

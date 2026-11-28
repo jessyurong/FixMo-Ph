@@ -1776,7 +1776,8 @@ export const dashboardService = {
         periodLabel = 'Today';
         break;
       case 'week':
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+        // Last 7 calendar days (today inclusive) so the trend buckets line up.
+        startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
         periodLabel = 'This Week';
         break;
       case 'month':
@@ -2000,12 +2001,43 @@ function getTopProducts(items: TransactionItem[]): Array<{ name: string; count: 
     .slice(0, 5);
 }
 
+type SalesTrendPoint = {
+  date: string;
+  sales: number;
+  profit: number;
+  transactions: number;
+};
+
 function getSalesTrend(
   txs: EnrichedTransaction[],
   period: 'today' | 'week' | 'month' | 'year',
   _startDate: Date,
-): Array<{ date: string; sales: number; profit: number }> {
-  const grouped = new Map<string, { sales: number; profit: number }>();
+): SalesTrendPoint[] {
+  const now = new Date();
+
+  // Build the ordered bucket keys up front so the chart always has a full
+  // axis (and a zero bar) even for periods with no completed transactions.
+  const bucketKeys: string[] = [];
+  if (period === 'today') {
+    for (let h = 0; h < 24; h++) bucketKeys.push(`${h}:00`);
+  } else if (period === 'week') {
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      bucketKeys.push(d.toLocaleDateString('en-US', { weekday: 'short' }));
+    }
+  } else if (period === 'month') {
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    for (let d = 1; d <= daysInMonth; d++) bucketKeys.push(d.toString());
+  } else {
+    for (let m = 0; m < 12; m++) {
+      bucketKeys.push(new Date(now.getFullYear(), m, 1).toLocaleDateString('en-US', { month: 'short' }));
+    }
+  }
+
+  const grouped = new Map<string, { sales: number; profit: number; transactions: number }>();
+  for (const key of bucketKeys) {
+    grouped.set(key, { sales: 0, profit: 0, transactions: 0 });
+  }
 
   const completed = txs.filter(tx => isCompletedStatus(tx.status));
   completed.forEach(tx => {
@@ -2022,15 +2054,18 @@ function getSalesTrend(
       dateKey = txDate.toLocaleDateString('en-US', { month: 'short' });
     }
 
-    const current = grouped.get(dateKey) || { sales: 0, profit: 0 };
+    const current = grouped.get(dateKey);
+    if (!current) return;
+
     current.sales += tx.total || 0;
     current.profit += tx.profit;
-    grouped.set(dateKey, current);
+    current.transactions += 1;
   });
 
-  return Array.from(grouped.entries())
-    .map(([date, stats]) => ({ date, ...stats }))
-    .slice(0, 30);
+  return bucketKeys.map((date) => {
+    const stats = grouped.get(date)!;
+    return { date, ...stats };
+  });
 }
 
 // ─── Standalone pre-orders ─────────────────────────────────────────────────

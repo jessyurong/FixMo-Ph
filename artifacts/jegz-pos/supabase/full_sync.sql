@@ -33,6 +33,7 @@ create table if not exists public.products (
   reorder_point numeric,
   sku text,
   device_type text,
+  image text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
@@ -49,11 +50,19 @@ create table if not exists public.services (
   duration numeric,
   category text,
   active boolean not null default true,
+  image text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz,
   server_updated_at timestamptz not null default now()
 );
+
+-- ─── Migration: catalog images ───────────────────────────────────────────────
+-- The tables above use `create table if not exists`, so existing installs do
+-- not pick up new columns on re-run. These statements are idempotent and add
+-- the image column whether the table was just created or already existed.
+alter table public.products add column if not exists image text;
+alter table public.services add column if not exists image text;
 
 create table if not exists public.technicians (
   sync_id uuid primary key,

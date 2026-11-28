@@ -58,6 +58,8 @@ export const productsTable = pgTable("products", {
   sellingPrice: numeric("selling_price", { precision: 10, scale: 2 }).notNull().default("0"),
   stock: integer("stock").notNull().default(0),
   reorderPoint: integer("reorder_point").notNull().default(5),
+  /** Compressed image data URL (local-first cloud mirror). */
+  image: text("image"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -71,6 +73,8 @@ export const servicesTable = pgTable("services", {
   name: text("name").notNull(),
   type: serviceTypeEnum("type").notNull(),
   price: numeric("price", { precision: 10, scale: 2 }).notNull().default("0"),
+  /** Compressed image data URL (local-first cloud mirror). */
+  image: text("image"),
 });
 
 export const insertServiceSchema = createInsertSchema(servicesTable).omit({ id: true });

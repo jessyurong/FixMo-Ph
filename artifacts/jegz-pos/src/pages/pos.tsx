@@ -47,6 +47,7 @@ import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/page";
+import { ItemCover } from "@/components/item-image";
 import {
   Select,
   SelectContent,
@@ -797,6 +798,12 @@ export default function PosPage() {
                       outOfStock && "opacity-60",
                     )}
                   >
+                    <ItemCover
+                      src={item.image}
+                      kind={isProduct ? "product" : "service"}
+                      alt={name}
+                      className="mb-3"
+                    />
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 text-sm font-medium leading-snug">{name}</p>
                       {isProduct && avails !== undefined && (

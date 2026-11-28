@@ -19,9 +19,11 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Edit, Trash2, Search, Wrench, Power, PowerOff } from "lucide-react";
+import { Plus, Edit, Trash2, Search, Wrench, Power, PowerOff, ImagePlus, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
+import { ItemThumb } from "@/components/item-image";
 
 type ServiceForm = {
   name: string;
@@ -29,6 +31,7 @@ type ServiceForm = {
   price: string;
   cost: string;
   active: boolean;
+  image: string;
 };
 
 const EMPTY_FORM: ServiceForm = {
@@ -37,6 +40,7 @@ const EMPTY_FORM: ServiceForm = {
   price: "",
   cost: "",
   active: true,
+  image: "",
 };
 
 function typeFromCategory(category: string): string {
@@ -55,6 +59,7 @@ export default function ServicesPage() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [imageUploading, setImageUploading] = useState(false);
   const [formData, setFormData] = useState<ServiceForm>(EMPTY_FORM);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -91,7 +96,7 @@ export default function ServicesPage() {
     setModalOpen(true);
   };
 
-  const openEdit = (service: { id: number; name: string; category?: string; type?: string; price: number; cost?: number; active?: boolean }) => {
+  const openEdit = (service: { id: number; name: string; category?: string; type?: string; price: number; cost?: number; active?: boolean; image?: string }) => {
     setEditingId(service.id);
     setFormData({
       name: service.name,
@@ -99,8 +104,29 @@ export default function ServicesPage() {
       price: String(service.price ?? ""),
       cost: typeof service.cost === "number" ? String(service.cost) : "",
       active: service.active !== false,
+      image: service.image || "",
     });
     setModalOpen(true);
+  };
+
+  const handleImageChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setImageUploading(true);
+    try {
+      const dataUrl = await fileToResizedImageDataUrl(file);
+      setFormData((current) => ({ ...current, image: dataUrl }));
+    } catch (error) {
+      toast({
+        title: "Could not add image",
+        description: error instanceof Error ? error.message : "Please try another file.",
+        variant: "destructive",
+      });
+    } finally {
+      setImageUploading(false);
+    }
   };
 
   const handleSave = () => {
@@ -127,6 +153,7 @@ export default function ServicesPage() {
       cost,
       active: formData.active,
       type: typeFromCategory(category),
+      image: formData.image,
     };
 
     const onSuccess = () => {
@@ -260,7 +287,12 @@ export default function ServicesPage() {
                     const profit = Math.max(0, (service.price || 0) - cost);
                     return (
                       <TableRow key={service.id} className={cn(!active && "opacity-55")}>
-                        <TableCell className="font-medium">{service.name}</TableCell>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-3">
+                            <ItemThumb src={service.image} kind="service" alt={service.name} />
+                            <span>{service.name}</span>
+                          </div>
+                        </TableCell>
                         <TableCell className="text-sm text-muted-foreground">{service.category || "—"}</TableCell>
                         <TableCell className="text-right font-semibold text-foreground">{formatCurrency(service.price || 0)}</TableCell>
                         <TableCell className="text-right text-muted-foreground">{cost > 0 ? formatCurrency(cost) : "—"}</TableCell>
@@ -300,6 +332,45 @@ export default function ServicesPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
+            <div className="flex items-center gap-4">
+              <ItemThumb src={formData.image} kind="service" alt="Service preview" className="h-16 w-16" />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="file"
+                  accept={ITEM_IMAGE_ACCEPT_ATTR}
+                  className="hidden"
+                  id="service-image-input"
+                  onChange={handleImageChange}
+                  disabled={imageUploading}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => document.getElementById("service-image-input")?.click()}
+                  disabled={imageUploading}
+                  className="gap-2"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  {imageUploading ? "Processing..." : formData.image ? "Change Image" : "Add Image"}
+                </Button>
+                {formData.image && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFormData({ ...formData, image: "" })}
+                    disabled={imageUploading}
+                    className="gap-1 text-destructive hover:text-destructive"
+                  >
+                    <X className="h-4 w-4" /> Remove
+                  </Button>
+                )}
+                <p className="w-full text-xs text-muted-foreground">
+                  PNG, JPG, or WEBP (max 5 MB). Resized automatically for fast offline loading.
+                </p>
+              </div>
+            </div>
             <div className="space-y-2">
               <Label htmlFor="service-name">Service Name</Label>
               <Input id="service-name" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. Screen Replacement" />
@@ -337,7 +408,7 @@ export default function ServicesPage() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setModalOpen(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={createService.isPending || updateService.isPending}>
+            <Button onClick={handleSave} disabled={createService.isPending || updateService.isPending || imageUploading}>
               {editingId ? "Save Changes" : "Add Service"}
             </Button>
           </DialogFooter>

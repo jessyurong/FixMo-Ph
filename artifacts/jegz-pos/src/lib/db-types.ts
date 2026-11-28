@@ -136,6 +136,8 @@ export interface Product {
   reorderPoint?: number;
   sku?: string;
   deviceType?: string;
+  /** Compressed data URL of the product photo (stored locally). */
+  image?: string;
   createdAt?: string;
   updatedAt?: string;
   [key: string]: unknown;
@@ -159,6 +161,8 @@ export interface Service {
   category?: string;
   /** Whether the service is available for new POS sales (default true). */
   active?: boolean;
+  /** Compressed data URL of the service photo (stored locally). */
+  image?: string;
   createdAt?: string;
   updatedAt?: string;
   [key: string]: unknown;
@@ -522,7 +526,7 @@ export interface Dashboard {
   outstandingTotal?: number;
   preOrderSales?: number;
   preOrderCount?: number;
-  salesTrend: Array<{ date: string; sales: number; profit: number }>;
+  salesTrend: Array<{ date: string; sales: number; profit: number; transactions: number }>;
   topServices: Array<{ name: string; count: number; revenue: number }>;
   topProducts: Array<{ name: string; count: number; revenue: number }>;
   recentTransactions: Transaction[];
