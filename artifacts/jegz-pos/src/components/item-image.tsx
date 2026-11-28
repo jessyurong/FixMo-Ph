@@ -46,12 +46,12 @@ export function ItemCover({ src, kind = "product", alt = "", className }: ItemCo
   return (
     <div
       className={cn(
-        "flex h-28 w-full items-center justify-center overflow-hidden rounded-lg border bg-muted/40",
+        "mx-auto flex aspect-square w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted/40 p-1.5 sm:w-28",
         className,
       )}
     >
       {src ? (
-        <img src={src} alt={alt} loading="lazy" className="h-full w-full object-cover" />
+        <img src={src} alt={alt} loading="lazy" className="max-h-full max-w-full object-contain" />
       ) : (
         <Icon className="h-7 w-7 text-muted-foreground" />
       )}

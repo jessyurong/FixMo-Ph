@@ -781,7 +781,7 @@ export default function PosPage() {
             </div>
           ) : (
             <div className="min-h-[240px] flex-1 overflow-y-auto pr-1 xl:min-h-0">
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {displayItems.map((item: any) => {
                 const itemId = item.id ?? item._id ?? item.name;
                 const name = item.name ?? item.serviceName ?? item.productName ?? "Unnamed Item";
@@ -794,7 +794,7 @@ export default function PosPage() {
                   <div
                     key={itemId}
                     className={cn(
-                      "flex flex-col rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/40",
+                      "flex flex-col rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/40",
                       outOfStock && "opacity-60",
                     )}
                   >
