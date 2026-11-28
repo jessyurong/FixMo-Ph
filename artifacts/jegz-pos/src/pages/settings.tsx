@@ -45,6 +45,11 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { getSyncStatus, syncNow } from "@/lib/sync-engine";
+import {
+  DEFAULT_SHOP_NAME,
+  normalizeLegacyReceiptFooter,
+  normalizeLegacyShopName,
+} from "@/lib/shop-profile";
 import { cn } from "@/lib/utils";
 
 const EMPTY_SETTINGS: SettingsInput = {
@@ -87,13 +92,13 @@ export default function SettingsPage() {
   useEffect(() => {
     if (!settings) return;
     const next: SettingsInput = {
-      storeName: settings.storeName,
+      storeName: normalizeLegacyShopName(settings.storeName) || DEFAULT_SHOP_NAME,
       storeAddress: settings.storeAddress,
       contactNumber: settings.contactNumber,
       shopEmail: settings.shopEmail,
       shopDescription: settings.shopDescription,
       shopLogo: settings.shopLogo,
-      receiptFooter: settings.receiptFooter,
+      receiptFooter: normalizeLegacyReceiptFooter(settings.receiptFooter) ?? settings.receiptFooter,
       warrantyNote: settings.warrantyNote,
       lowStockThreshold: settings.lowStockThreshold,
       allowNegativeStock: settings.allowNegativeStock,
@@ -299,7 +304,7 @@ export default function SettingsPage() {
             <CardContent className="grid gap-5 p-5 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="store-name">Store name</Label>
-                <Input id="store-name" value={form.storeName ?? ""} onChange={(e) => setField("storeName", e.target.value)} disabled={settingsLoading} />
+                <Input id="store-name" value={form.storeName ?? ""} onChange={(e) => setField("storeName", e.target.value)} placeholder="e.g. FixMo PH" disabled={settingsLoading} />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="contact-number">Contact number</Label>

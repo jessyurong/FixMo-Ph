@@ -4,8 +4,9 @@ import { useAuth, ALL_PERMISSIONS, type Permission } from "@/lib/auth-context";
 import { localDb } from "@/lib/local-db";
 import { activityService } from "@/lib/offline-api";
 import { deleteLocalAndQueue, queueSyncRecord } from "@/lib/sync-engine";
+import { newSyncId } from "@/lib/sync-id";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, TableSkeletonRows, ConfirmDialog } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ type AppUser = {
   permissions: string[];
   isActive: boolean;
   createdAt: string;
+  syncId?: string;
 };
 
 const PERMISSION_LABELS: Record<Permission, string> = {
@@ -43,6 +45,7 @@ export default function UsersPage() {
   const { toast } = useToast();
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deleteTarget, setDeleteTarget] = useState<AppUser | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AppUser | null>(null);
@@ -65,6 +68,7 @@ export default function UsersPage() {
         permissions: u.permissions || [],
         isActive: u.isActive !== false,
         createdAt: u.createdAt || "",
+        syncId: u.syncId,
       }));
       setUsers(mapped);
     } catch (e) {
@@ -120,6 +124,7 @@ export default function UsersPage() {
           role: form.role,
           permissions: form.role === "admin" ? ["*"] : form.permissions,
           isActive: form.isActive,
+          syncId: newSyncId(),
           createdAt: new Date().toISOString(),
         } as any);
         await queueSyncRecord("users", id);
@@ -151,15 +156,21 @@ export default function UsersPage() {
     }
   };
 
-  const handleDelete = async (u: AppUser) => {
+  const handleDelete = (u: AppUser) => {
     if (u.id === me?.id) { toast({ title: "Cannot delete your own account", variant: "destructive" }); return; }
-    if (!confirm(`Delete user "${u.username}"? This cannot be undone.`)) return;
+    setDeleteTarget(u);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    const u = deleteTarget;
     try {
       await deleteLocalAndQueue("users", u.id);
       toast({ title: "User deleted" });
       void activityService.log("user.delete", `Deleted user "${u.username}"`, {
         entityType: "user", entityId: u.id,
       });
+      setDeleteTarget(null);
       loadUsers();
     } catch (e) {
       console.error("Failed to delete user:", e);
@@ -181,6 +192,16 @@ export default function UsersPage() {
       console.error("Failed to toggle user:", e);
     }
   };
+
+  if (me?.role !== "admin") {
+    return (
+      <Card>
+        <CardContent className="py-10 text-center text-sm text-muted-foreground">
+          Only the owner/admin can manage user accounts and workspaces.
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -206,6 +227,7 @@ export default function UsersPage() {
               <TableRow>
                 <TableHead>Username</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>Workspace</TableHead>
                 <TableHead>Access</TableHead>
                 <TableHead className="text-center">Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -213,7 +235,7 @@ export default function UsersPage() {
             </TableHeader>
             <TableBody>
               {loading ? (
-                <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
+                <TableSkeletonRows columns={6} rows={4} />
               ) : users.map(u => (
                 <TableRow key={u.id}>
                   <TableCell className="font-medium">
@@ -225,6 +247,11 @@ export default function UsersPage() {
                       ? <Badge className="gap-1"><ShieldCheck className="h-3 w-3" />Admin</Badge>
                       : <Badge variant="secondary" className="gap-1"><Shield className="h-3 w-3" />Staff</Badge>
                     }
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm text-muted-foreground">
+                      {u.role === "admin" ? "All records" : "Own records only"}
+                    </span>
                   </TableCell>
                   <TableCell className="max-w-[300px]">
                     {u.role === "admin"
@@ -340,6 +367,16 @@ export default function UsersPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        variant="destructive"
+        title={`Delete user "${deleteTarget?.username || ""}"?`}
+        description="This removes their access permanently. This cannot be undone."
+        confirmLabel="Delete User"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

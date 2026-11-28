@@ -14,7 +14,6 @@ import {
   type EnrichedTransaction,
   type TransactionStatus,
   type RepairStatus,
-  type JobPaymentStatus,
 } from "@/lib/offline-api";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatCurrency, formatDate } from "@/lib/utils";
@@ -26,20 +25,33 @@ import {
 } from "@/lib/tracking-config";
 import { useShopProfile, useGetSettings } from "@/lib/offline-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader, StatGroup, Stat } from "@/components/page";
+import { PageHeader, StatGroup, Stat, SearchInput, ListSkeleton, EmptyState, ConfirmDialog } from "@/components/page";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import {
+  JOB_STATUS_META,
+  REPAIR_STATUS_META,
+  JobStatusBadge,
+  RepairStatusBadge,
+  PaymentStatusBadge,
+} from "@/components/status-badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import {
-  Search,
   Trash2,
   CreditCard,
   Banknote,
@@ -57,50 +69,12 @@ import {
   Printer,
   ExternalLink,
   Receipt,
+  MoreHorizontal,
+  Copy,
 } from "lucide-react";
 
 type Period = "today" | "week" | "month" | "all";
 type StatusFilter = "all" | "open" | "pending" | "in_progress" | "waiting_for_parts" | "pre_ordered" | "ready_for_pickup" | "completed" | "cancelled";
-
-const STATUS_META: Record<string, { label: string; variant: "warning" | "info" | "success" | "secondary" | "outline" }> = {
-  pending: { label: "Pending", variant: "warning" },
-  in_progress: { label: "In Progress", variant: "info" },
-  waiting_for_parts: { label: "Waiting for Parts", variant: "outline" },
-  pre_ordered: { label: "Pre-ordered", variant: "outline" },
-  ready_for_pickup: { label: "Ready", variant: "info" },
-  completed: { label: "Completed", variant: "success" },
-  cancelled: { label: "Cancelled", variant: "secondary" },
-};
-
-function StatusBadge({ status }: { status: string }) {
-  const meta = STATUS_META[status] || STATUS_META.pending;
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
-}
-
-const REPAIR_STATUS_META: Record<RepairStatus, { label: string; variant: "warning" | "info" | "success" | "secondary" | "outline" }> = {
-  received: { label: "Received", variant: "secondary" },
-  diagnosing: { label: "Diagnosing", variant: "info" },
-  waiting_for_parts: { label: "Waiting for Parts", variant: "outline" },
-  in_repair: { label: "In Repair", variant: "warning" },
-  quality_check: { label: "Quality Check", variant: "outline" },
-  ready_for_pickup: { label: "Ready for Pickup", variant: "success" },
-};
-
-function RepairStatusBadge({ status }: { status: RepairStatus }) {
-  const meta = REPAIR_STATUS_META[status] || REPAIR_STATUS_META.received;
-  return (
-    <Badge variant={meta.variant}>
-      <Wrench className="mr-1 h-3 w-3" />
-      {meta.label}
-    </Badge>
-  );
-}
-
-function PaymentBadge({ status, method }: { status?: JobPaymentStatus; method?: string }) {
-  if (status === "paid") return <Badge variant="success">{method?.toUpperCase() || "PAID"}</Badge>;
-  if (status === "partial") return <Badge variant="info">PARTIAL</Badge>;
-  return <Badge variant="outline">UNPAID</Badge>;
-}
 
 const OPEN_JOB_KEY = "jegz_open_job";
 const isOpenTxn = (tx: EnrichedTransaction) => !["completed", "cancelled"].includes(tx.status);
@@ -148,6 +122,12 @@ export default function TransactionsPage() {
   // Details dialog
   const [detailsTx, setDetailsTx] = useState<EnrichedTransaction | null>(null);
 
+  // Confirm delete / cancel dialog
+  const [confirmAction, setConfirmAction] = useState<{
+    type: "delete" | "cancel";
+    tx: EnrichedTransaction;
+  } | null>(null);
+
   const refresh = () => {
     refetchTx();
     refetchStats();
@@ -162,21 +142,49 @@ export default function TransactionsPage() {
   };
 
   const handleDelete = (tx: EnrichedTransaction) => {
-    const label = isOpenTxn(tx)
-      ? "Delete this pending job? Stock reservations will be released."
-      : isCompletedTxn(tx)
-        ? "Delete this completed job? Stock will be restored to inventory."
-        : "Delete this transaction? THIS CANNOT BE UNDONE.";
-    if (confirm(label)) {
+    setConfirmAction({ type: "delete", tx });
+  };
+
+  const handleConfirmAction = () => {
+    if (!confirmAction) return;
+    const { type, tx } = confirmAction;
+    if (type === "delete") {
       deleteTransaction.mutate(
         { id: tx.id },
         {
           onSuccess: () => {
             toast({ title: "Transaction deleted" });
+            setConfirmAction(null);
             refreshAll();
+          },
+          onError: (error) => {
+            toast({ title: "Delete failed", description: errMsg(error), variant: "destructive" });
           },
         },
       );
+      return;
+    }
+    cancelJob.mutate(
+      { id: tx.id },
+      {
+        onSuccess: () => {
+          toast({ title: "Job cancelled" });
+          setConfirmAction(null);
+          refreshAll();
+        },
+        onError: (error) => {
+          toast({ title: "Cancel failed", description: errMsg(error), variant: "destructive" });
+        },
+      },
+    );
+  };
+
+  const copyJobNumber = async (jobNumber: string) => {
+    try {
+      await navigator.clipboard.writeText(jobNumber);
+      toast({ title: `Copied ${jobNumber}` });
+    } catch {
+      toast({ title: "Could not copy job number", variant: "destructive" });
     }
   };
 
@@ -185,7 +193,7 @@ export default function TransactionsPage() {
       { id: tx.id, status },
       {
         onSuccess: () => {
-          toast({ title: `Job marked as ${STATUS_META[status]?.label || status}` });
+          toast({ title: `Job marked as ${JOB_STATUS_META[status]?.label || status}` });
           refreshAll();
         },
         onError: (error) => {
@@ -272,19 +280,7 @@ export default function TransactionsPage() {
   };
 
   const handleCancel = (tx: EnrichedTransaction) => {
-    if (!confirm(`Cancel job #${tx.id}? Stock reservations will be released.`)) return;
-    cancelJob.mutate(
-      { id: tx.id },
-      {
-        onSuccess: () => {
-          toast({ title: "Job cancelled" });
-          refreshAll();
-        },
-        onError: (error) => {
-          toast({ title: "Cancel failed", description: errMsg(error), variant: "destructive" });
-        },
-      },
-    );
+    setConfirmAction({ type: "cancel", tx });
   };
 const displayData = filtered || [];
 
@@ -375,15 +371,12 @@ const displayData = filtered || [];
       <div className="flex min-h-0 flex-1 gap-4">
         <Card className="flex h-[65vh] flex-col overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
           <CardHeader className="flex shrink-0 flex-row flex-wrap items-center gap-2 space-y-0 border-b border-border/60 py-3">
-            <div className="relative min-w-[200px] flex-1 sm:max-w-md">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                placeholder="Search by customer, phone, model, or job #..."
-                className="pl-9"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+            <SearchInput
+              placeholder="Search by customer, phone, model, or job #..."
+              containerClassName="min-w-[200px] flex-1 sm:max-w-md"
+              value={search}
+              onValueChange={setSearch}
+            />
             <div className="w-full overflow-x-auto sm:w-auto">
               <Tabs value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
                 <TabsList>
@@ -400,15 +393,24 @@ const displayData = filtered || [];
           <CardContent className="min-h-0 flex-1 p-0">
             <ScrollArea className="h-full">
               {isLoadingTx ? (
-                <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
+                <ListSkeleton rows={6} />
               ) : displayData.length === 0 ? (
-                <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-                  <Receipt className="mb-3 h-8 w-8 text-muted-foreground/60" />
-                  <p className="text-sm font-medium">No transactions found</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Try a different period or status filter.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={Receipt}
+                  title="No transactions found"
+                  description={
+                    search || statusFilter !== "all"
+                      ? "Try a different search, period, or status filter."
+                      : "New POS sales and pending jobs will appear here."
+                  }
+                  action={
+                    search ? (
+                      <Button variant="outline" size="sm" onClick={() => setSearch("")}>
+                        Clear search
+                      </Button>
+                    ) : undefined
+                  }
+                />
               ) : (
                 <div className="divide-y divide-border/60">
                   {displayData.map((tx) => {
@@ -430,9 +432,9 @@ const displayData = filtered || [];
                                 <Smartphone className="h-3 w-3" />{tx.phoneModel}
                               </span>
                             )}
-                            <StatusBadge status={tx.status} />
+                            <JobStatusBadge status={tx.status} />
                             <RepairStatusBadge status={repairStatus} />
-                            <PaymentBadge status={tx.paymentStatus} method={tx.paymentMethod} />
+                            <PaymentStatusBadge status={tx.paymentStatus} method={tx.paymentMethod} />
                             {tx.hasPreOrder && <Badge variant="outline">Pre-order</Badge>}
                           </div>
                           <div className="text-right">
@@ -456,9 +458,15 @@ const displayData = filtered || [];
                           <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatDate(tx.createdAt ?? "")}</span>
                           <span className="flex items-center gap-1"><Wrench className="h-3 w-3" />{tx.technicianName || "No technician"}</span>
                           {tx.jobNumber && (
-                            <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                            <button
+                              type="button"
+                              onClick={() => void copyJobNumber(tx.jobNumber!)}
+                              title="Copy job number"
+                              className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                            >
                               {tx.jobNumber}
-                            </span>
+                              <Copy className="h-2.5 w-2.5 opacity-60" />
+                            </button>
                           )}
                           {tx.paymentStatus === "partial" && (
                             <span className="flex items-center gap-1 text-info">
@@ -539,41 +547,42 @@ const displayData = filtered || [];
                                 <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setDepositTx(tx)}>
                                   <HandCoins className="h-3 w-3 mr-1" /> Deposit
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleCancel(tx)}>
-                                  <XCircle className="h-4 w-4" />
-                                </Button>
                               </>
                             )}
-                            {isOpenTxn(tx) && (
-                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePrint(tx)}>
-                                <Printer className="h-3 w-3 mr-1" /> Slip
-                              </Button>
-                            )}
-                            {isCompletedTxn(tx) && (
-                              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => handlePrint(tx)}>
-                                <Printer className="h-3 w-3 mr-1" /> Receipt
-                              </Button>
-                            )}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-7 text-xs"
-                              title="Copy the customer tracking link"
-                              onClick={() => handleShareTrackingLink(tx)}
-                            >
-                              <ExternalLink className="h-3 w-3 mr-1" /> Tracking
+                            <Button size="sm" variant="ghost" className="h-7 text-xs text-muted-foreground" onClick={() => setDetailsTx(tx)}>
+                              <Eye className="h-3.5 w-3.5 mr-1" /> Details
                             </Button>
-                            <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" onClick={() => setDetailsTx(tx)}>
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              onClick={() => handleDelete(tx)}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button size="sm" variant="ghost" className="h-7 w-7 p-0 text-muted-foreground" aria-label="More actions">
+                                  <MoreHorizontal className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-48">
+                                <DropdownMenuItem onClick={() => handlePrint(tx)}>
+                                  <Printer className="mr-2 h-4 w-4" />
+                                  {isCompletedTxn(tx) ? "Print Receipt" : "Print Job Slip"}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onClick={() => void handleShareTrackingLink(tx)}>
+                                  <ExternalLink className="mr-2 h-4 w-4" />
+                                  Copy Tracking Link
+                                </DropdownMenuItem>
+                                {isOpenTxn(tx) && (
+                                  <>
+                                    <DropdownMenuSeparator />
+                                    <DropdownMenuItem onClick={() => handleCancel(tx)} className="text-warning focus:text-warning">
+                                      <XCircle className="mr-2 h-4 w-4" />
+                                      Cancel Job
+                                    </DropdownMenuItem>
+                                  </>
+                                )}
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => handleDelete(tx)} className="text-destructive focus:text-destructive">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
                           </div>
                         </div>
                       </div>
@@ -763,9 +772,20 @@ const displayData = filtered || [];
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 {detailsTx.jobNumber && <span className="font-mono text-primary font-bold">{detailsTx.jobNumber}</span>}
-                <StatusBadge status={detailsTx.status} />
-                <RepairStatusBadge status={repairStatusFor(detailsTx)} />
-                <PaymentBadge status={detailsTx.paymentStatus} method={detailsTx.paymentMethod} />
+              </div>
+              <div className="grid gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Job status</p>
+                  <JobStatusBadge status={detailsTx.status} />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Repair progress</p>
+                  <RepairStatusBadge status={repairStatusFor(detailsTx)} />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Payment</p>
+                  <PaymentStatusBadge status={detailsTx.paymentStatus} method={detailsTx.paymentMethod} />
+                </div>
               </div>
               <div className="grid gap-2 text-sm sm:grid-cols-2">
                 <div>
@@ -869,6 +889,29 @@ const displayData = filtered || [];
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => { if (!open) setConfirmAction(null); }}
+        variant="destructive"
+        loading={deleteTransaction.isPending || cancelJob.isPending}
+        title={
+          confirmAction?.type === "cancel"
+            ? `Cancel ${confirmAction.tx.jobNumber || `job #${confirmAction.tx.id}`}?`
+            : `Delete ${confirmAction?.tx.jobNumber || `job #${confirmAction?.tx.id}`}?`
+        }
+        description={
+          confirmAction?.type === "cancel"
+            ? "Stock reservations for this job will be released."
+            : confirmAction && isOpenTxn(confirmAction.tx)
+              ? "Stock reservations for this pending job will be released. This cannot be undone."
+              : confirmAction && isCompletedTxn(confirmAction.tx)
+                ? "Stock from this completed job will be restored to inventory. This cannot be undone."
+                : "This transaction will be permanently removed. This cannot be undone."
+        }
+        confirmLabel={confirmAction?.type === "cancel" ? "Cancel Job" : "Delete"}
+        onConfirm={handleConfirmAction}
+      />
     </div>
   );
 }

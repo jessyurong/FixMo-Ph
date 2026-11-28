@@ -1,6 +1,20 @@
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
+import { Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { TableCell, TableRow } from "@/components/ui/table";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export function PageHeader({
   title,
@@ -95,6 +109,7 @@ export function Stat({
   icon: Icon,
   tone = "default",
   className,
+  onClick,
 }: {
   label: string;
   value: ReactNode;
@@ -102,9 +117,18 @@ export function Stat({
   icon?: LucideIcon;
   tone?: keyof typeof statTones;
   className?: string;
+  onClick?: () => void;
 }) {
+  const Tag = onClick ? "button" : "div";
   return (
-    <div className={cn("bg-card p-4 sm:p-5", className)}>
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick } : {})}
+      className={cn(
+        "bg-card p-4 text-left sm:p-5",
+        onClick && "cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+        className,
+      )}
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-xs font-medium text-muted-foreground">
           {label}
@@ -122,7 +146,7 @@ export function Stat({
       {hint && (
         <p className="mt-1 truncate text-xs text-muted-foreground">{hint}</p>
       )}
-    </div>
+    </Tag>
   );
 }
 
@@ -159,5 +183,140 @@ export function EmptyState({
       )}
       {action && <div className="mt-4">{action}</div>}
     </div>
+  );
+}
+
+/** Search input with leading icon and one-click clear button. */
+export const SearchInput = forwardRef<
+  HTMLInputElement,
+  Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
+    value: string;
+    onValueChange: (value: string) => void;
+    containerClassName?: string;
+  }
+>(function SearchInput(
+  { value, onValueChange, className, containerClassName, placeholder = "Search...", ...props },
+  ref,
+) {
+  return (
+    <div className={cn("relative", containerClassName)}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        ref={ref}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        placeholder={placeholder}
+        className={cn("pl-9", value ? "pr-8" : "", className)}
+        {...props}
+      />
+      {value && (
+        <button
+          type="button"
+          onClick={() => onValueChange("")}
+          aria-label="Clear search"
+          className="absolute right-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      )}
+    </div>
+  );
+});
+
+/** Clean placeholder rows for data tables while queries load. */
+export function TableSkeletonRows({
+  columns,
+  rows = 5,
+}: {
+  columns: number;
+  rows?: number;
+}) {
+  return (
+    <>
+      {Array.from({ length: rows }).map((_, rowIdx) => (
+        <TableRow key={rowIdx}>
+          {Array.from({ length: columns }).map((__, colIdx) => (
+            <TableCell key={colIdx}>
+              <Skeleton
+                className={cn(
+                  "h-4 bg-muted/80",
+                  colIdx === 0 ? "w-3/4" : colIdx === columns - 1 ? "ml-auto w-12" : "w-2/3",
+                )}
+              />
+            </TableCell>
+          ))}
+        </TableRow>
+      ))}
+    </>
+  );
+}
+
+/** Clean placeholder list rows for feed / history cards. */
+export function ListSkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <div className="divide-y divide-border/60">
+      {Array.from({ length: rows }).map((_, idx) => (
+        <div key={idx} className="space-y-2 px-4 py-3.5">
+          <div className="flex items-center justify-between gap-4">
+            <Skeleton className="h-4 w-44 bg-muted/80" />
+            <Skeleton className="h-4 w-16 bg-muted/80" />
+          </div>
+          <Skeleton className="h-3 w-2/3 bg-muted/60" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Themed confirmation modal replacing native window.confirm(). */
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
+  variant = "default",
+  loading = false,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  variant?: "default" | "destructive";
+  loading?: boolean;
+  onConfirm: () => void | Promise<void>;
+}) {
+  return (
+    <AlertDialog open={open} onOpenChange={(next) => { if (!loading) onOpenChange(next); }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          {description && (
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+          )}
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={loading}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={loading}
+            onClick={(e) => {
+              e.preventDefault();
+              void onConfirm();
+            }}
+            className={
+              variant === "destructive"
+                ? buttonVariants({ variant: "destructive" })
+                : undefined
+            }
+          >
+            {loading ? "Please wait..." : confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

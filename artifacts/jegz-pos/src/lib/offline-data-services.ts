@@ -14,6 +14,13 @@
  */
 
 import { localDb } from './local-db';
+import {
+  assertVisibleRecord,
+  getDataScopeOwnerSyncId,
+  isVisibleRecord,
+  visibleRecords,
+  withOwner,
+} from './data-scope';
 import { REPAIR_STATUSES, TRANSACTION_STATUSES } from './db-types';
 import type {
   ActivityLog,
@@ -49,6 +56,13 @@ import type {
 } from './db-types';
 import { generateTrackingToken } from './tracking-token';
 import { queueTransactionTracking } from './tracking-mirror';
+import {
+  DEFAULT_RECEIPT_FOOTER,
+  DEFAULT_SHOP_NAME,
+  isLegacyJegzShopName,
+  normalizeLegacyReceiptFooter,
+  normalizeLegacyShopName,
+} from './shop-profile';
 import {
   deleteLocalAndQueue,
   flushSyncOutbox,
@@ -363,7 +377,7 @@ export function matchesDeviceFilter(productDevice: unknown, filter: unknown): bo
 
 export const productService = {
   async list(opts?: ProductListOptions): Promise<Product[]> {
-    let rows = await localDb.products.toArray();
+    let rows = visibleRecords(await localDb.products.toArray());
 
     const deviceType = opts?.deviceType;
     if (deviceType && String(deviceType).trim().toLowerCase() !== 'all') {
@@ -383,13 +397,14 @@ export const productService = {
   },
 
   async get(id: number): Promise<Product | undefined> {
-    return localDb.products.get(id);
+    const row = await localDb.products.get(id);
+    return isVisibleRecord(row) ? row : undefined;
   },
 
   async create(product: Omit<Product, 'id'>): Promise<number> {
     const now = nowISO();
     const id = await localDb.products.add({
-      ...product,
+      ...withOwner(product),
       reservedStock: (product as any).reservedStock ?? 0,
       createdAt: now,
       updatedAt: now,
@@ -399,11 +414,13 @@ export const productService = {
   },
 
   async update(id: number, product: Partial<Product>): Promise<void> {
+    assertVisibleRecord(await localDb.products.get(id), 'Product');
     await localDb.products.update(id, { ...product, updatedAt: nowISO() });
     await queueSyncRecord('products', id);
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.products.get(id), 'Product');
     await deleteLocalAndQueue('products', id);
   },
 
@@ -414,32 +431,35 @@ export const productService = {
 };
 
 async function localStorageSafeProducts(): Promise<Product[]> {
-  return localDb.products.toArray();
+  return visibleRecords(await localDb.products.toArray());
 }
 
 // ─── Service Services ───────────────────────────────────────────────────────
 export const serviceService = {
   async list(): Promise<Service[]> {
-    return localDb.services.toArray();
+    return visibleRecords(await localDb.services.toArray());
   },
 
   async get(id: number): Promise<Service | undefined> {
-    return localDb.services.get(id);
+    const row = await localDb.services.get(id);
+    return isVisibleRecord(row) ? row : undefined;
   },
 
   async create(service: Omit<Service, 'id'>): Promise<number> {
     const now = nowISO();
-    const id = await localDb.services.add({ ...service, createdAt: now, updatedAt: now });
+    const id = await localDb.services.add({ ...withOwner(service), createdAt: now, updatedAt: now });
     await queueSyncRecord('services', id);
     return id;
   },
 
   async update(id: number, service: Partial<Service>): Promise<void> {
+    assertVisibleRecord(await localDb.services.get(id), 'Service');
     await localDb.services.update(id, { ...service, updatedAt: nowISO() });
     await queueSyncRecord('services', id);
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.services.get(id), 'Service');
     await deleteLocalAndQueue('services', id);
   },
 
@@ -503,8 +523,8 @@ export async function normalizeServiceCatalog(): Promise<void> {
 // ─── Technician Services ────────────────────────────────────────────────────
 export const technicianService = {
   async list(): Promise<Technician[]> {
-    const list = await localDb.technicians.toArray();
-    const txs = await localDb.transactions.toArray();
+    const list = visibleRecords(await localDb.technicians.toArray());
+    const txs = visibleRecords(await localDb.transactions.toArray());
     const completed = txs.filter(tx => isCompletedStatus(tx.status));
     return list.map(t => {
       const techTxs = completed.filter(tx => tx.technicianId === t.id);
@@ -520,22 +540,25 @@ export const technicianService = {
   },
 
   async get(id: number): Promise<Technician | undefined> {
-    return localDb.technicians.get(id);
+    const row = await localDb.technicians.get(id);
+    return isVisibleRecord(row) ? row : undefined;
   },
 
   async create(technician: Omit<Technician, 'id'>): Promise<number> {
     const now = nowISO();
-    const id = await localDb.technicians.add({ ...technician, createdAt: now, updatedAt: now });
+    const id = await localDb.technicians.add({ ...withOwner(technician), createdAt: now, updatedAt: now });
     await queueSyncRecord('technicians', id);
     return id;
   },
 
   async update(id: number, technician: Partial<Technician>): Promise<void> {
+    assertVisibleRecord(await localDb.technicians.get(id), 'Technician');
     await localDb.technicians.update(id, { ...technician, updatedAt: nowISO() });
     await queueSyncRecord('technicians', id);
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.technicians.get(id), 'Technician');
     await deleteLocalAndQueue('technicians', id);
   },
 };
@@ -607,11 +630,17 @@ function enrichTransaction(
 }
 
 async function buildLists() {
-  const [txs, items, techs] = await Promise.all([
+  const [allTxs, allItems, allTechs] = await Promise.all([
     localDb.transactions.toArray(),
     localDb.transactionItems.toArray(),
     localDb.technicians.toArray(),
   ]);
+  const txs = visibleRecords(allTxs);
+  const visibleTxIds = new Set(txs.map((tx) => tx.id));
+  const items = allItems.filter(
+    (item) => visibleTxIds.has(item.transactionId as number) && isVisibleRecord(item),
+  );
+  const techs = visibleRecords(allTechs);
   const techMap = new Map(techs.map(t => [t.id, t.name]));
   return { txs, items, techMap };
 }
@@ -648,11 +677,12 @@ export const transactionService = {
   },
 
   async listRaw(): Promise<Transaction[]> {
-    return localDb.transactions.toArray();
+    return visibleRecords(await localDb.transactions.toArray());
   },
 
   async get(id: number): Promise<Transaction | undefined> {
-    return localDb.transactions.get(id);
+    const row = await localDb.transactions.get(id);
+    return isVisibleRecord(row) ? row : undefined;
   },
 
   async getEnriched(id: number): Promise<EnrichedTransaction | undefined> {
@@ -665,7 +695,7 @@ export const transactionService = {
     const now = nowISO();
     const repairStatus = normalizeRepairStatus(transaction.repair_status);
     const id = await localDb.transactions.add({
-      ...transaction,
+      ...withOwner(transaction),
       repair_status: repairStatus,
       trackingToken: transaction.trackingToken || generateTrackingToken(),
       trackingHistory: transaction.trackingHistory || [{ status: repairStatus, timestamp: now }],
@@ -684,7 +714,7 @@ export const transactionService = {
 
     const repairStatus = normalizeRepairStatus(transaction.repair_status);
     const txId = await localDb.transactions.add({
-      ...transaction,
+      ...withOwner(transaction),
       status,
       repair_status: repairStatus,
       trackingToken: transaction.trackingToken || generateTrackingToken(),
@@ -699,8 +729,9 @@ export const transactionService = {
       updatedAt: now,
     } as any);
 
+    const ownerSyncId = getDataScopeOwnerSyncId();
     for (const item of items) {
-      await localDb.transactionItems.add({ ...item, transactionId: txId, createdAt: now } as any);
+      await localDb.transactionItems.add({ ...item, transactionId: txId, ownerSyncId, createdAt: now } as any);
       if (hasInventoryRef(item)) {
         const product = await localDb.products.get(item.refId);
         if (product) {
@@ -716,11 +747,13 @@ export const transactionService = {
   },
 
   async update(id: number, transaction: Partial<Transaction>): Promise<void> {
+    assertVisibleRecord(await localDb.transactions.get(id), 'Transaction');
     await localDb.transactions.update(id, { ...transaction, updatedAt: nowISO() });
     await queueTransactionTracking(id);
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.transactions.get(id), 'Transaction');
     const items = await localDb.transactionItems.where('transactionId').equals(id).toArray();
     if (items.length > 0) await queueDeletedRows('transactionItems', items);
     await deleteLocalAndQueue('transactions', id);
@@ -738,12 +771,13 @@ export const transactionService = {
 
   async getByStatus(status: string): Promise<Transaction[]> {
     const wanted = normalizeStatus(status);
-    return localDb.transactions.filter(tx => normalizeStatus(tx.status) === wanted).toArray();
+    return visibleRecords(
+      await localDb.transactions.filter(tx => normalizeStatus(tx.status) === wanted).toArray(),
+    );
   },
 
   async getStats(period: 'today' | 'week' | 'month' | 'year'): Promise<TransactionStats> {
-    const txs = await localDb.transactions.toArray();
-    const items = await localDb.transactionItems.toArray();
+    const { txs, items } = await buildLists();
     const itemIndex = new Map<number, TransactionItem[]>();
     for (const item of items) {
       const arr = itemIndex.get(item.transactionId) || [];
@@ -900,7 +934,7 @@ function txRecordFromJobInput(input: JobInput): Omit<Transaction, 'id'> {
   const total = round2(input.total);
   const amountPaid = input.amountPaid && input.amountPaid > 0 ? round2(input.amountPaid) : 0;
   const isPreOrder = Boolean(input.isPreOrder) || input.items.some(i => i.isPreOrder);
-  return {
+  return withOwner({
     customerName,
     customer: customerName,
     customerPhone,
@@ -923,7 +957,7 @@ function txRecordFromJobInput(input: JobInput): Omit<Transaction, 'id'> {
     isPreOrder,
     status: 'pending' as TransactionStatus,
     repair_status: 'received' as RepairStatus,
-  };
+  });
 }
 
 /** Reserve (delta=1) or release (delta=-1) stock for a job's in-stock items. */
@@ -978,7 +1012,7 @@ async function reduceStock(items: Array<{ type?: string; refId?: number; quantit
 }
 
 async function addDrawerSaleEntry(method: 'cash' | 'gcash', amount: number, note: string): Promise<void> {
-  const row = { type: 'sale' as const, amount: round2(amount), note, notes: note, createdAt: nowISO() };
+  const row = withOwner({ type: 'sale' as const, amount: round2(amount), note, notes: note, createdAt: nowISO() });
   if (method === 'gcash') {
     await localDb.gcashDrawerEntries.add(row as any);
   } else {
@@ -987,7 +1021,7 @@ async function addDrawerSaleEntry(method: 'cash' | 'gcash', amount: number, note
 }
 
 async function addDrawerDepositEntry(method: 'cash' | 'gcash', amount: number, note: string): Promise<void> {
-  const row = { type: 'deposit' as const, amount: round2(amount), note, notes: note, createdAt: nowISO() };
+  const row = withOwner({ type: 'deposit' as const, amount: round2(amount), note, notes: note, createdAt: nowISO() });
   if (method === 'gcash') {
     await localDb.gcashDrawerEntries.add(row as any);
   } else {
@@ -1009,8 +1043,10 @@ const JOB_TABLES = [
 
 async function createJobItems(transactionId: number, items: JobItemInput[]): Promise<void> {
   const now = nowISO();
+  const ownerSyncId = getDataScopeOwnerSyncId();
   for (const item of items) {
     await localDb.transactionItems.add({
+      ownerSyncId,
       type: item.type,
       refId: item.refId,
       name: item.name,
@@ -1057,7 +1093,9 @@ async function distinctRecentValues(
   limit: number,
   exclude?: (value: string) => boolean,
 ): Promise<string[]> {
-  const recent = await localDb.transactions.orderBy('createdAt').reverse().limit(300).toArray();
+  const recent = visibleRecords(
+    await localDb.transactions.orderBy('createdAt').reverse().limit(300).toArray(),
+  );
   const seen = new Set<string>();
   const out: string[] = [];
   for (const tx of recent) {
@@ -1389,6 +1427,10 @@ export const jobService = {
       const now = nowISO();
       const record = txRecordFromJobInput(input);
       const total = record.totalAmount ?? 0;
+      // A deposit collected earlier (e.g. for a pre-order) is recorded as paid,
+      // so the cashier only tenders the remaining balance at checkout.
+      const depositApplied = Math.min(round2(input.amountPaid || 0), total);
+      const balanceDue = Math.max(0, round2(total - depositApplied));
       const trackingToken = generateTrackingToken();
 
       const stockCheck = await validateStockForReduction(input.items);
@@ -1435,7 +1477,7 @@ export const jobService = {
         remainingBalance: 0,
         paymentMethod: method,
         cashReceived,
-        change: method === 'cash' && cashReceived ? Math.max(0, round2(cashReceived - total)) : undefined,
+        change: method === 'cash' && cashReceived ? Math.max(0, round2(cashReceived - balanceDue)) : undefined,
         createdAt: now,
         status: 'completed' as TransactionStatus,
         trackingToken,
@@ -1522,7 +1564,7 @@ export const jobService = {
   /** Load a job as editable POS input (for re-opening). */
   async getJobInput(id: number): Promise<{ transaction: Transaction; items: JobItemInput[] }> {
     const transaction = await localDb.transactions.get(id);
-    if (!transaction) throw new Error('Job not found');
+    assertVisibleRecord(transaction, 'Job');
     const rawItems = await localDb.transactionItems.where('transactionId').equals(id).toArray();
     return { transaction, items: await toJobItemInputs(rawItems) };
   },
@@ -1534,15 +1576,17 @@ export const isCompleted = isCompletedStatus;
 // ─── Transaction Item Services ──────────────────────────────────────────────
 export const transactionItemService = {
   async list(): Promise<TransactionItem[]> {
-    return localDb.transactionItems.toArray();
+    const { items } = await buildLists();
+    return items;
   },
 
   async getByTransactionId(transactionId: number): Promise<TransactionItem[]> {
-    return localDb.transactionItems.where('transactionId').equals(transactionId).toArray();
+    const items = await localDb.transactionItems.where('transactionId').equals(transactionId).toArray();
+    return visibleRecords(items);
   },
 
   async create(item: Omit<TransactionItem, 'id'>): Promise<number> {
-    const id = await localDb.transactionItems.add({ ...item, createdAt: nowISO() } as any);
+    const id = await localDb.transactionItems.add({ ...withOwner(item), createdAt: nowISO() } as any);
     await queueSyncRecord('transactionItems', id);
     if (item.transactionId) void queueSyncRecord('transactions', item.transactionId);
     return id;
@@ -1550,6 +1594,7 @@ export const transactionItemService = {
 
   async delete(id: number): Promise<void> {
     const row = await localDb.transactionItems.get(id);
+    assertVisibleRecord(row, 'Transaction item');
     if (row) await queueSyncDelete('transactionItems', row);
     await localDb.transactionItems.delete(id);
     if (row?.transactionId) void queueSyncRecord('transactions', row.transactionId);
@@ -1559,8 +1604,8 @@ export const transactionItemService = {
 // ─── Defective Item Services ────────────────────────────────────────────────
 export const defectiveItemService = {
   async list(): Promise<DefectiveItem[]> {
-    const items = await localDb.defectiveItems.toArray();
-    const products = await localDb.products.toArray();
+    const items = visibleRecords(await localDb.defectiveItems.toArray());
+    const products = visibleRecords(await localDb.products.toArray());
     const prodMap = new Map(products.map(p => [p.id, p]));
     return items.map(item => {
       const prod = prodMap.get(item.productId);
@@ -1581,7 +1626,7 @@ export const defectiveItemService = {
     const costPerUnit = (item.costPerUnit as number) || product?.cost || 0;
     const totalLoss = (item.totalLoss as number) || (costPerUnit * (item.quantity || 1));
     const id = await localDb.defectiveItems.add({
-      ...item,
+      ...withOwner(item),
       costPerUnit,
       totalLoss,
       productName: item.productName || product?.name || 'Unknown Product',
@@ -1597,6 +1642,7 @@ export const defectiveItemService = {
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.defectiveItems.get(id), 'Defective item');
     await deleteLocalAndQueue('defectiveItems', id);
   },
 };
@@ -1604,8 +1650,8 @@ export const defectiveItemService = {
 // ─── Backjob Services ───────────────────────────────────────────────────────
 export const backjobService = {
   async list(): Promise<Backjob[]> {
-    const list = await localDb.backjobs.toArray();
-    const techs = await localDb.technicians.toArray();
+    const list = visibleRecords(await localDb.backjobs.toArray());
+    const techs = visibleRecords(await localDb.technicians.toArray());
     const techMap = new Map(techs.map(t => [t.id, t.name]));
     return list.map(b => ({
       ...b,
@@ -1616,7 +1662,7 @@ export const backjobService = {
 
   async get(id: number): Promise<Backjob | undefined> {
     const b = await localDb.backjobs.get(id);
-    if (!b) return undefined;
+    if (!b || !isVisibleRecord(b)) return undefined;
     if (!b.technicianName && b.technicianId) {
       const tech = await localDb.technicians.get(b.technicianId);
       if (tech) (b as any).technicianName = tech.name;
@@ -1626,17 +1672,19 @@ export const backjobService = {
 
   async create(backjob: Omit<Backjob, 'id'>): Promise<number> {
     const now = nowISO();
-    const id = await localDb.backjobs.add({ ...backjob, createdAt: now, updatedAt: now } as any);
+    const id = await localDb.backjobs.add({ ...withOwner(backjob), createdAt: now, updatedAt: now } as any);
     await queueSyncRecord('backjobs', id);
     return id;
   },
 
   async update(id: number, backjob: Partial<Backjob>): Promise<void> {
+    assertVisibleRecord(await localDb.backjobs.get(id), 'Backjob');
     await localDb.backjobs.update(id, { ...backjob, updatedAt: nowISO() } as any);
     await queueSyncRecord('backjobs', id);
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.backjobs.get(id), 'Backjob');
     await deleteLocalAndQueue('backjobs', id);
   },
 
@@ -1687,7 +1735,7 @@ type DrawerEntryWithBalance<T> = T & { runningBalance: number };
 
 export const cashDrawerService = {
   async get(): Promise<{ balance: number; entries: (CashDrawerEntry & { runningBalance: number })[] }> {
-    const entries = await localDb.cashDrawerEntries.toArray();
+    const entries = visibleRecords(await localDb.cashDrawerEntries.toArray());
     const withBalance = getCashDrawerEntriesWithBalance(entries);
     // Latest first for display (running balances were computed chronologically).
     const latestFirst = [...withBalance].reverse();
@@ -1696,7 +1744,7 @@ export const cashDrawerService = {
   },
 
   async addEntry(entry: Omit<CashDrawerEntry, 'id'>): Promise<number> {
-    const id = await localDb.cashDrawerEntries.add({ ...entry, createdAt: nowISO() } as any);
+    const id = await localDb.cashDrawerEntries.add({ ...withOwner(entry), createdAt: nowISO() } as any);
     await queueSyncRecord('cashDrawerEntries', id);
     return id;
   },
@@ -1705,7 +1753,7 @@ export const cashDrawerService = {
 // Gcash Drawer Services
 export const gcashDrawerService = {
   async get(): Promise<{ balance: number; entries: (GcashDrawerEntry & { runningBalance: number })[] }> {
-    const entries = await localDb.gcashDrawerEntries.toArray();
+    const entries = visibleRecords(await localDb.gcashDrawerEntries.toArray());
     const withBalance = getGcashDrawerEntriesWithBalance(entries);
     // Latest first for display (running balances were computed chronologically).
     const latestFirst = [...withBalance].reverse();
@@ -1714,7 +1762,7 @@ export const gcashDrawerService = {
   },
 
   async addEntry(entry: Omit<GcashDrawerEntry, 'id'>): Promise<number> {
-    const id = await localDb.gcashDrawerEntries.add({ ...entry, createdAt: nowISO() } as any);
+    const id = await localDb.gcashDrawerEntries.add({ ...withOwner(entry), createdAt: nowISO() } as any);
     await queueSyncRecord('gcashDrawerEntries', id);
     return id;
   },
@@ -1742,6 +1790,13 @@ export const settingsService = {
     all.forEach(s => {
       result[s.key || ''] = s.value;
     });
+    if (typeof result.storeName === 'string' && isLegacyJegzShopName(result.storeName)) {
+      result.storeName = DEFAULT_SHOP_NAME;
+    }
+    if (typeof result.receiptFooter === 'string') {
+      const normalized = normalizeLegacyReceiptFooter(result.receiptFooter);
+      if (normalized) result.receiptFooter = normalized;
+    }
     if (typeof result.preOrderMarkup !== 'number' || !Number.isFinite(result.preOrderMarkup)) {
       result.preOrderMarkup = PRE_ORDER_MARKUP_DEFAULT;
     }
@@ -1762,6 +1817,31 @@ export const settingsService = {
     await queueSyncRecord('settings', id);
   },
 };
+
+/**
+ * Replace leftover legacy "JEGZ Mobile Repair" shop settings in IndexedDB so
+ * receipts, slips, tracking, and synced devices use FixMo PH.
+ */
+export async function normalizeShopProfileDefaults(): Promise<void> {
+  const rows = await localDb.settings.toArray();
+  const now = nowISO();
+
+  const storeRow = rows.find((r) => r.key === 'storeName');
+  if (storeRow && isLegacyJegzShopName(storeRow.value)) {
+    const normalized = normalizeLegacyShopName(storeRow.value) || DEFAULT_SHOP_NAME;
+    await localDb.settings.update(storeRow.id, { value: normalized, updatedAt: now } as any);
+    await queueSyncRecord('settings', storeRow.id);
+  }
+
+  const footerRow = rows.find((r) => r.key === 'receiptFooter');
+  if (footerRow && typeof footerRow.value === 'string') {
+    const normalized = normalizeLegacyReceiptFooter(footerRow.value);
+    if (normalized && normalized !== footerRow.value) {
+      await localDb.settings.update(footerRow.id, { value: normalized || DEFAULT_RECEIPT_FOOTER, updatedAt: now } as any);
+      await queueSyncRecord('settings', footerRow.id);
+    }
+  }
+}
 
 // ─── Dashboard Service ──────────────────────────────────────────────────────
 export const dashboardService = {
@@ -1891,7 +1971,7 @@ export const dashboardService = {
       return { date: dayDate.toISOString().slice(0, 10), ...stats };
     });
 
-    const techs = await localDb.technicians.toArray();
+    const techs = visibleRecords(await localDb.technicians.toArray());
     const techBreakdown: TechnicianReportRow[] = techs.map(t => {
       const techTxs = completed.filter(tx => tx.technicianId === t.id);
       const jobs = techTxs.length;
@@ -1943,7 +2023,7 @@ export const dashboardService = {
 
     const txs = await transactionService.getByDateRange(startDate, now);
     const completed = txs.filter(tx => isCompletedStatus(tx.status));
-    const techs = await localDb.technicians.toArray();
+    const techs = visibleRecords(await localDb.technicians.toArray());
 
     return techs.map(t => {
       const techTxs = completed.filter(tx => tx.technicianId === t.id);
@@ -2087,7 +2167,7 @@ function normalizePreOrderRow(row: PreOrder): PreOrder {
 
 export const preOrderService = {
   async list(): Promise<PreOrder[]> {
-    const rows = await localDb.preOrders.toArray();
+    const rows = visibleRecords(await localDb.preOrders.toArray());
     return rows
       .filter((row) => !row.deletedAt)
       .map(normalizePreOrderRow)
@@ -2100,14 +2180,14 @@ export const preOrderService = {
 
   async get(id: number): Promise<PreOrder | undefined> {
     const row = await localDb.preOrders.get(id);
-    return row && !row.deletedAt ? normalizePreOrderRow(row) : undefined;
+    return row && !row.deletedAt && isVisibleRecord(row) ? normalizePreOrderRow(row) : undefined;
   },
 
   async create(input: NewPreOrder): Promise<PreOrder> {
     const now = nowISO();
     const preOrderNumber = input.preOrderNumber || (await generatePreOrderNumber());
     const base = normalizePreOrderRow({
-      ...input,
+      ...withOwner(input),
       id: 0,
       preOrderNumber,
       status: (input.status || 'pre_ordered') as PreOrderStatus,
@@ -2123,7 +2203,7 @@ export const preOrderService = {
 
   async update(id: number, patch: Partial<PreOrder>): Promise<void> {
     const existing = await localDb.preOrders.get(id);
-    if (!existing) throw new Error('Pre-order not found');
+    assertVisibleRecord(existing, 'Pre-order');
     const merged = normalizePreOrderRow({
       ...existing,
       ...patch,
@@ -2136,7 +2216,7 @@ export const preOrderService = {
 
   async setStatus(id: number, status: PreOrderStatus): Promise<void> {
     const existing = await localDb.preOrders.get(id);
-    if (!existing) throw new Error('Pre-order not found');
+    assertVisibleRecord(existing, 'Pre-order');
     const now = nowISO();
     await localDb.preOrders.update(id, {
       status,
@@ -2147,6 +2227,7 @@ export const preOrderService = {
   },
 
   async delete(id: number): Promise<void> {
+    assertVisibleRecord(await localDb.preOrders.get(id), 'Pre-order');
     await deleteLocalAndQueue('preOrders', id);
   },
 };

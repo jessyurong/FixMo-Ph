@@ -25,6 +25,28 @@ export const LOGO_ACCEPT = ['image/png', 'image/jpeg', 'image/webp'];
 export const LOGO_ACCEPT_ATTR = 'image/png,image/jpeg,image/webp';
 
 export const DEFAULT_SHOP_NAME = 'FixMo PH';
+export const DEFAULT_RECEIPT_FOOTER = 'Thank you for trusting FixMo PH!';
+
+const LEGACY_JEGZ_SHOP_RE = /^jegz(\s+mobile\s+repair(\s+pos)?|\s+pos)?$/i;
+const LEGACY_JEGZ_FOOTER_RE = /^thank\s+you\s+for\s+trusting\s+jegz(\s+mobile\s+repair)?!?$/i;
+
+export function isLegacyJegzShopName(value: unknown): boolean {
+  return typeof value === 'string' && LEGACY_JEGZ_SHOP_RE.test(value.trim());
+}
+
+export function normalizeLegacyShopName(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return isLegacyJegzShopName(trimmed) ? DEFAULT_SHOP_NAME : trimmed;
+}
+
+export function normalizeLegacyReceiptFooter(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  return LEGACY_JEGZ_FOOTER_RE.test(trimmed) ? DEFAULT_RECEIPT_FOOTER : trimmed;
+}
 
 export interface ShopProfile {
   /** Data URL of the uploaded logo (PNG/JPG/WEBP). */
@@ -42,7 +64,7 @@ export function shopProfileFromSettings(settings?: Record<string, any> | null): 
 
   return {
     logo: str(SHOP_LOGO_KEY),
-    name: str(SHOP_NAME_KEY) || DEFAULT_SHOP_NAME,
+    name: normalizeLegacyShopName(str(SHOP_NAME_KEY)) || DEFAULT_SHOP_NAME,
     address: str(SHOP_ADDRESS_KEY),
     contactNumber: str(SHOP_CONTACT_KEY),
     email: str(SHOP_EMAIL_KEY),

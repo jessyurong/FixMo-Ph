@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useLocation } from "wouter";
 import {
   useGetDashboard,
   DEFAULT_REORDER_POINT,
 } from "@/lib/offline-api";
 import { formatCurrency } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
   CardContent,
@@ -19,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { JobStatusBadge, PaymentStatusBadge } from "@/components/status-badge";
 import {
   Tabs,
   TabsList,
@@ -211,6 +214,7 @@ function TradingTooltip({
 }
 
 export default function Dashboard() {
+  const [, setLocation] = useLocation();
   const [period, setPeriod] = useState<Period>("today");
   const [trendView, setTrendView] = useState<"original" | "trading">("original");
 
@@ -279,8 +283,24 @@ export default function Dashboard() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64 text-muted-foreground">
-        Loading dashboard...
+      <div className="space-y-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-7 w-40 bg-muted/80" />
+            <Skeleton className="h-4 w-64 bg-muted/60" />
+          </div>
+          <Skeleton className="h-9 w-64 bg-muted/80" />
+        </div>
+        <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div key={i} className="space-y-3 bg-card p-5">
+              <Skeleton className="h-3.5 w-24 bg-muted/70" />
+              <Skeleton className="h-7 w-32 bg-muted/80" />
+              <Skeleton className="h-3 w-20 bg-muted/60" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="h-[300px] w-full rounded-xl bg-muted/70" />
       </div>
     );
   }
@@ -354,6 +374,7 @@ export default function Dashboard() {
           hint="pending / in repair queue"
           icon={Clock}
           tone="warning"
+          onClick={() => setLocation("/transactions")}
         />
         <Stat
           label="Outstanding Balance"
@@ -361,6 +382,7 @@ export default function Dashboard() {
           hint="still to collect on open jobs"
           icon={Wallet}
           tone="danger"
+          onClick={() => setLocation("/transactions")}
         />
       </StatGroup>
 
@@ -382,6 +404,7 @@ export default function Dashboard() {
           hint="partial payments on open jobs"
           icon={Banknote}
           tone="info"
+          onClick={() => setLocation("/transactions")}
         />
         <Stat
           label="Pre-Order Sales"
@@ -389,6 +412,7 @@ export default function Dashboard() {
           hint={`${dashboard.preOrderCount} pre-order job${dashboard.preOrderCount !== 1 ? "s" : ""}`}
           icon={CheckCircle2}
           tone="info"
+          onClick={() => setLocation("/pre-orders")}
         />
         <Stat
           label="Reorder Alerts"
@@ -396,6 +420,7 @@ export default function Dashboard() {
           hint={dashboard.lowStockCount === 0 ? "All stock levels OK" : "items need restocking"}
           icon={AlertTriangle}
           tone={dashboard.lowStockCount > 0 ? "danger" : "muted"}
+          onClick={() => setLocation("/inventory")}
         />
       </StatGroup>
 
@@ -977,7 +1002,11 @@ export default function Dashboard() {
               <TableBody>
                 {dashboard.recentTransactions.map(
                   (tx) => (
-                    <TableRow key={tx.id}>
+                    <TableRow
+                      key={tx.id}
+                      onClick={() => setLocation("/transactions")}
+                      className="cursor-pointer transition-colors hover:bg-muted/40"
+                    >
                       <TableCell className="font-medium">
                         {tx.customerName || tx.customer || "Walk-in"}
                       </TableCell>
@@ -1013,11 +1042,12 @@ export default function Dashboard() {
 
                       <TableCell>
                         {tx.paymentMethod ? (
-                          <Badge variant={tx.paymentMethod === "gcash" ? "info" : "warning"}>
-                            {tx.paymentMethod.toUpperCase()}
-                          </Badge>
+                          <PaymentStatusBadge
+                            status={tx.paymentStatus === "partial" ? "partial" : "paid"}
+                            method={tx.paymentMethod}
+                          />
                         ) : tx.paymentStatus === "partial" ? (
-                          <Badge variant="info">PARTIAL</Badge>
+                          <PaymentStatusBadge status="partial" />
                         ) : (
                           <span className="text-xs italic text-muted-foreground">
                             On pickup
@@ -1026,23 +1056,10 @@ export default function Dashboard() {
                       </TableCell>
 
                       <TableCell>
-                        <Badge
-                          variant={
-                            ["completed", "complete", "done"].includes((tx.status || "").toString())
-                              ? "success"
-                              : (tx.status || "").toString().replace(/-/g, "_") === "ready_for_pickup"
-                                ? "info"
-                                : (tx.status || "").toString() === "cancelled"
-                                  ? "secondary"
-                                  : "warning"
-                          }
-                          className="capitalize"
-                        >
-                          {(tx.status || "pending").toString().replace(/_/g, " ")}
-                        </Badge>
+                        <JobStatusBadge status={tx.status} />
                       </TableCell>
 
-                      <TableCell className="text-right font-semibold text-foreground">
+                      <TableCell className="text-right font-semibold tabular-nums text-foreground">
                         {formatCurrency(tx.total ?? tx.totalAmount ?? 0)}
                       </TableCell>
                     </TableRow>

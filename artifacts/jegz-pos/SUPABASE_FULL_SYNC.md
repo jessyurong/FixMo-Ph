@@ -79,6 +79,8 @@ A fresh second/third device pulls the existing cloud database **before** demo se
 
 **Catalog images:** product and service photos are uploaded in the POS, resized to a compressed data URL, and stored locally in IndexedDB. They sync through `products.image` and `services.image`. For a database created before this feature, re-run [`supabase/full_sync.sql`](./supabase/full_sync.sql) in the SQL Editor — the idempotent `alter table ... add column if not exists image text` statements add the columns without touching existing data. Push requests are automatically split by payload size so image-heavy catalogs stay within API limits.
 
+**Per-user workspaces:** every business record carries an `owner_sync_id` (the user's stable UUID). Staff only see records owned by their account; the admin sees all records combined. Legacy rows with no owner are treated as admin-owned and are backfilled on first launch. Re-run [`supabase/full_sync.sql`](./supabase/full_sync.sql) to add `owner_sync_id` to existing tables — the migration is idempotent. This is **app-level isolation**, not Supabase RLS: all users still share the same shop credentials, so a technically savvy user could inspect IndexedDB or Supabase directly. Admin controls accounts from Settings → Users. Shop-wide settings (store name, markup, payment options) remain shared.
+
 ## 6) Offline behavior
 
 - Local writes always succeed first, even offline.

@@ -125,6 +125,8 @@ export interface Product {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   name: string;
   category: string;
   price: number;
@@ -149,6 +151,8 @@ export interface Service {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   name: string;
   /** Legacy field (e.g. repair/maintenance/custom/android). Kept for compatibility. */
   type: string;
@@ -174,6 +178,8 @@ export interface Technician {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   name: string;
   email?: string;
   phone?: string;
@@ -196,6 +202,8 @@ export interface TransactionItem {
   refSyncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   transactionId: number;
   type: 'product' | 'service';
   refId: number;
@@ -246,6 +254,8 @@ export interface Transaction {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   /** Searchable customer / phone / device details. */
   customerName?: string;
   customerPhone?: string;
@@ -315,6 +325,8 @@ export interface PreOrder {
   id: number;
   syncId?: string;
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   preOrderNumber?: string;
   customerName?: string;
   customerPhone?: string;
@@ -359,6 +371,8 @@ export interface DefectiveItem {
   productSyncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   productId: number;
   productName?: string;
   reason: string;
@@ -385,6 +399,8 @@ export interface Backjob {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   customer: string;
   phone?: string;
   unit?: string;
@@ -408,6 +424,8 @@ export interface CashDrawerEntry {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   type:
     | 'opening'
     | 'closing'
@@ -429,6 +447,8 @@ export interface GcashDrawerEntry {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   type:
     | 'opening'
     | 'closing'
@@ -450,6 +470,8 @@ export interface Settings {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   key: string;
   value: any;
   createdAt?: string;
@@ -463,6 +485,8 @@ export interface AppUser {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   username: string;
   passwordHash: string;
   role: 'admin' | 'staff';
@@ -495,6 +519,8 @@ export interface ActivityLog {
   syncId?: string;
   /** Soft-delete marker used by the sync engine. */
   deletedAt?: string;
+  /** Workspace owner (user syncId). Missing = admin-owned legacy record. */
+  ownerSyncId?: string;
   /** Timestamp of the last local edit (activity logs are append-only). */
   updatedAt?: string;
   createdAt: string;

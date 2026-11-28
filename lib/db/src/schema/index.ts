@@ -51,6 +51,7 @@ export type Settings = typeof settingsTable.$inferSelect;
 // ── Products ──────────────────────────────────────────────────────────────────
 export const productsTable = pgTable("products", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   name: text("name").notNull(),
   category: text("category").notNull().default(""),
   deviceType: deviceTypeEnum("device_type").notNull().default("both"),
@@ -70,6 +71,7 @@ export type Product = typeof productsTable.$inferSelect;
 // ── Services ──────────────────────────────────────────────────────────────────
 export const servicesTable = pgTable("services", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   name: text("name").notNull(),
   type: serviceTypeEnum("type").notNull(),
   price: numeric("price", { precision: 10, scale: 2 }).notNull().default("0"),
@@ -84,6 +86,7 @@ export type Service = typeof servicesTable.$inferSelect;
 // ── Technicians ───────────────────────────────────────────────────────────────
 export const techniciansTable = pgTable("technicians", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   name: text("name").notNull(),
   role: text("role").notNull().default("Technician"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -96,6 +99,7 @@ export type Technician = typeof techniciansTable.$inferSelect;
 // ── Transactions ──────────────────────────────────────────────────────────────
 export const transactionsTable = pgTable("transactions", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   customer: text("customer").notNull(),
   unit: text("unit").notNull(),
   technicianId: integer("technician_id").notNull(),
@@ -116,6 +120,7 @@ export type Transaction = typeof transactionsTable.$inferSelect;
 // ── Transaction Items ─────────────────────────────────────────────────────────
 export const transactionItemsTable = pgTable("transaction_items", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   transactionId: integer("transaction_id").notNull(),
   type: txItemTypeEnum("type").notNull(),
   refId: integer("ref_id"),
@@ -131,6 +136,7 @@ export type TransactionItem = typeof transactionItemsTable.$inferSelect;
 // ── Cash Drawer ───────────────────────────────────────────────────────────────
 export const cashDrawerEntriesTable = pgTable("cash_drawer_entries", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   type: cashDrawerEntryTypeEnum("type").notNull(),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
   note: text("note"),
@@ -143,6 +149,7 @@ export type CashDrawerEntry = typeof cashDrawerEntriesTable.$inferSelect;
 // ── GCash Drawer ──────────────────────────────────────────────────────────────
 export const gcashDrawerEntriesTable = pgTable("gcash_drawer_entries", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   type: gcashDrawerEntryTypeEnum("type").notNull(),
   amount: numeric("amount", { precision: 10, scale: 2 }).notNull(),
   note: text("note"),
@@ -155,6 +162,7 @@ export type GcashDrawerEntry = typeof gcashDrawerEntriesTable.$inferSelect;
 // ── Defective Items ───────────────────────────────────────────────────────────
 export const defectiveItemsTable = pgTable("defective_items", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   productId: integer("product_id").notNull(),
   quantity: integer("quantity").notNull().default(1),
   reason: text("reason").notNull(),
@@ -166,6 +174,7 @@ export type DefectiveItem = typeof defectiveItemsTable.$inferSelect;
 // ── Backjobs ──────────────────────────────────────────────────────────────────
 export const backjobsTable = pgTable("backjobs", {
   id: serial("id").primaryKey(),
+  ownerSyncId: text("owner_sync_id"),
   customer: text("customer").notNull(),
   unit: text("unit").notNull(),
   technicianId: integer("technician_id").notNull(),

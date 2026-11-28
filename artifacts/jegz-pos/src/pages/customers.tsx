@@ -6,15 +6,14 @@ import {
   useGetSettings,
   type CustomerSummary,
   type EnrichedTransaction,
-  type JobPaymentStatus,
 } from "@/lib/offline-api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { printJobSlip, printReceipt, type PrintSource } from "@/lib/printing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, SearchInput, ListSkeleton, EmptyState } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { JobStatusBadge, PaymentStatusBadge } from "@/components/status-badge";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -24,7 +23,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Search,
   Users,
   Smartphone,
   Wrench,
@@ -33,27 +31,6 @@ import {
   Printer,
   User2,
 } from "lucide-react";
-
-const STATUS_META: Record<string, { label: string; variant: "warning" | "info" | "success" | "secondary" | "outline" }> = {
-  pending: { label: "Pending", variant: "warning" },
-  in_progress: { label: "In Progress", variant: "info" },
-  waiting_for_parts: { label: "Waiting for Parts", variant: "outline" },
-  pre_ordered: { label: "Pre-ordered", variant: "outline" },
-  ready_for_pickup: { label: "Ready", variant: "info" },
-  completed: { label: "Completed", variant: "success" },
-  cancelled: { label: "Cancelled", variant: "secondary" },
-};
-
-function StatusBadge({ status }: { status: string }) {
-  const meta = STATUS_META[status] || STATUS_META.pending;
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
-}
-
-function PaymentBadge({ status, method }: { status?: JobPaymentStatus; method?: string }) {
-  if (status === "paid") return <Badge variant="success">{method?.toUpperCase() || "PAID"}</Badge>;
-  if (status === "partial") return <Badge variant="info">PARTIAL</Badge>;
-  return <Badge variant="outline">UNPAID</Badge>;
-}
 
 const isCompletedTxn = (tx: EnrichedTransaction) => tx.status === "completed";
 
@@ -110,15 +87,12 @@ export default function CustomersPage() {
         title="Customers"
         description="Repair history derived from job records. Search by name, phone, unit model, or job number."
         actions={
-          <div className="relative w-full sm:w-80">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search customers..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            placeholder="Search customers..."
+            containerClassName="w-full sm:w-80"
+            value={search}
+            onValueChange={setSearch}
+          />
         }
       />
 
@@ -132,17 +106,14 @@ export default function CustomersPage() {
           <CardContent className="min-h-0 flex-1 p-0">
             <ScrollArea className="h-full">
               {isLoadingCustomers ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">Loading...</div>
+                <ListSkeleton rows={5} />
               ) : customers.length === 0 ? (
-                <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
-                  <Users className="mb-3 h-7 w-7 text-muted-foreground/60" />
-                  <p className="text-sm font-medium">
-                    {search ? "No customers match that search" : "No customer records yet"}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Customers appear after jobs are saved.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={Users}
+                  title={search ? "No customers match that search" : "No customer records yet"}
+                  description="Customers appear after jobs are saved."
+                  action={search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button> : undefined}
+                />
               ) : (
                 <div className="divide-y divide-border/60">
                   {customers.map((c) => (
@@ -228,7 +199,7 @@ export default function CustomersPage() {
                   </p>
                 </div>
               ) : isLoadingHistory ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">Loading history...</div>
+                <ListSkeleton rows={4} />
               ) : history.length === 0 ? (
                 <div className="py-10 text-center text-sm text-muted-foreground">
                   No jobs found for this customer.
@@ -243,8 +214,8 @@ export default function CustomersPage() {
                             {tx.jobNumber}
                           </span>
                         )}
-                        <StatusBadge status={tx.status} />
-                        <PaymentBadge status={tx.paymentStatus} method={tx.paymentMethod} />
+                        <JobStatusBadge status={tx.status} />
+                        <PaymentStatusBadge status={tx.paymentStatus} method={tx.paymentMethod} />
                         <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground">
                           <Clock className="h-3 w-3" />{formatDate(tx.createdAt ?? "")}
                         </span>
@@ -294,8 +265,8 @@ export default function CustomersPage() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
                 {detailsTx.jobNumber && <span className="font-mono text-primary font-bold">{detailsTx.jobNumber}</span>}
-                <StatusBadge status={detailsTx.status} />
-                <PaymentBadge status={detailsTx.paymentStatus} method={detailsTx.paymentMethod} />
+                <JobStatusBadge status={detailsTx.status} />
+                <PaymentStatusBadge status={detailsTx.paymentStatus} method={detailsTx.paymentMethod} />
               </div>
               <div className="grid gap-2 text-sm sm:grid-cols-2">
                 <div>

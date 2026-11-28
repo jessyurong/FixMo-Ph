@@ -1,4 +1,9 @@
-import type { ShopProfile } from "./shop-profile";
+import {
+  DEFAULT_SHOP_NAME,
+  normalizeLegacyReceiptFooter,
+  normalizeLegacyShopName,
+  type ShopProfile,
+} from "./shop-profile";
 import { formatCurrency } from "./utils";
 import { legacyTrackingPageUrl, trackingPageUrl } from "./tracking-config";
 import { createElement } from "react";
@@ -140,7 +145,7 @@ function buildPrintHtml(
   const docTitle = kind === "receipt" ? "OFFICIAL RECEIPT" : "JOB SLIP";
   const hasPreOrder = source.hasPreOrder === true || items.some((it) => it.isPreOrder);
 
-  const brandName = escHtml(shop.name);
+  const brandName = escHtml(normalizeLegacyShopName(shop.name) || DEFAULT_SHOP_NAME);
   const contactLines = [
     shop.address,
     shop.contactNumber ? `Tel: ${shop.contactNumber}` : undefined,
@@ -187,8 +192,9 @@ function buildPrintHtml(
   const warrantyNote = settings && typeof settings.warrantyNote === "string" && settings.warrantyNote.trim()
     ? `<div class="footnote"><strong>WARRANTY:</strong> ${escHtml(settings.warrantyNote.trim())}</div>`
     : "";
-  const footerNote = settings && typeof settings.receiptFooter === "string" && settings.receiptFooter.trim()
-    ? `<div class="footnote">${escHtml(settings.receiptFooter.trim())}</div>`
+  const normalizedFooter = settings ? normalizeLegacyReceiptFooter(settings.receiptFooter) : undefined;
+  const footerNote = normalizedFooter
+    ? `<div class="footnote">${escHtml(normalizedFooter)}</div>`
     : "";
   const preOrderNote = hasPreOrder
     ? `<div class="footnote"><strong>PRE-ORDER:</strong> Items marked PRE-ORDER will be delivered once available. Stock is not deducted until fulfilment.</div>`

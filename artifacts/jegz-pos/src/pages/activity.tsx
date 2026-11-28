@@ -4,9 +4,8 @@ import { useActivityLogs, activityService } from "@/lib/offline-api";
 import { useAuth } from "@/lib/auth-context";
 import { formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, SearchInput, ListSkeleton, EmptyState, ConfirmDialog } from "@/components/page";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import {
@@ -17,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { ClipboardList, Search, Trash2 } from "lucide-react";
+import { ClipboardList, Trash2 } from "lucide-react";
 
 type Category = "all" | "auth" | "transaction" | "drawer" | "backup" | "user";
 
@@ -48,6 +47,7 @@ export default function ActivityPage() {
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<Category>("all");
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
 
   const filtered = useMemo(() => {
     const term = search.toLowerCase().trim();
@@ -75,11 +75,11 @@ export default function ActivityPage() {
   }
 
   const handleClear = async () => {
-    if (!confirm("Clear all activity logs? This cannot be undone.")) return;
     try {
       await activityService.clear();
       queryClient.invalidateQueries({ queryKey: ["activityLogs"] });
       refetch();
+      setClearConfirmOpen(false);
       toast({ title: "Activity log cleared" });
     } catch {
       toast({ title: "Could not clear log", variant: "destructive" });
@@ -92,7 +92,7 @@ export default function ActivityPage() {
         title="Activity Log"
         description="A local audit trail of logins, transactions, drawer movements, and user changes."
         actions={
-          <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={handleClear}>
+          <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setClearConfirmOpen(true)}>
             <Trash2 className="h-4 w-4" /> Clear log
           </Button>
         }
@@ -100,15 +100,12 @@ export default function ActivityPage() {
 
       <Card className="flex h-[60vh] flex-col overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
         <CardHeader className="flex flex-row flex-wrap items-center gap-2 space-y-0 border-b border-border/60 pb-4">
-          <div className="relative min-w-[200px] flex-1 sm:max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by user, action, or summary..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            placeholder="Search by user, action, or summary..."
+            containerClassName="min-w-[200px] flex-1 sm:max-w-md"
+            value={search}
+            onValueChange={setSearch}
+          />
           <Select value={category} onValueChange={(v) => setCategory(v as Category)}>
             <SelectTrigger className="w-full sm:w-[180px]">
               <SelectValue placeholder="Category" />
@@ -126,17 +123,18 @@ export default function ActivityPage() {
         <CardContent className="min-h-0 flex-1 p-0">
           <ScrollArea className="h-full">
             {isLoading ? (
-              <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
+              <ListSkeleton rows={6} />
             ) : filtered.length === 0 ? (
-              <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-                <ClipboardList className="mb-3 h-8 w-8 text-muted-foreground/60" />
-                <p className="text-sm font-medium">No activity found</p>
-                <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                  {logs.length === 0
+              <EmptyState
+                icon={ClipboardList}
+                title="No activity found"
+                description={
+                  logs.length === 0
                     ? "Actions taken from now on will appear here."
-                    : "No activity matches your filter."}
-                </p>
-              </div>
+                    : "No activity matches your filter."
+                }
+                action={search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button> : undefined}
+              />
             ) : (
               <div className="divide-y divide-border/60">
                 {filtered.map((log) => (
@@ -172,6 +170,16 @@ export default function ActivityPage() {
       <p className="shrink-0 text-xs text-muted-foreground">
         Showing {filtered.length} of {logs.length} latest records · {logs.length >= 300 ? "older entries are trimmed from this view" : "stored on this device only"}
       </p>
+
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        onOpenChange={setClearConfirmOpen}
+        variant="destructive"
+        title="Clear all activity logs?"
+        description="This permanently deletes the local audit history on this device. This cannot be undone."
+        confirmLabel="Clear Log"
+        onConfirm={handleClear}
+      />
     </div>
   );
 }

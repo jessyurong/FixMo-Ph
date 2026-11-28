@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
   useListPreOrders,
   useUpdatePreOrder,
@@ -9,13 +9,16 @@ import {
   type PreOrderStatus,
 } from "@/lib/offline-api";
 import { formatCurrency, cn } from "@/lib/utils";
-import { PageHeader, StatGroup, Stat, EmptyState } from "@/components/page";
+import { PageHeader, StatGroup, Stat, EmptyState, SearchInput, ListSkeleton, ConfirmDialog } from "@/components/page";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
+import {
+  PRE_ORDER_STATUS_META as statusMeta,
+  PreOrderStatusBadge,
+} from "@/components/status-badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
@@ -27,25 +30,20 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import {
   Package,
-  Search,
   CalendarDays,
-  CheckCircle2,
   Truck,
   XCircle,
   Pencil,
   Trash2,
   Eye,
   Wallet,
+  CreditCard,
 } from "lucide-react";
 
-type StatusFilter = "all" | PreOrderStatus;
+/** Handoff key read by the POS page to load a pre-order into checkout. */
+const CHECKOUT_PREORDER_KEY = "jegz_checkout_preorder";
 
-const statusMeta: Record<PreOrderStatus, { label: string; variant: "warning" | "info" | "success" | "secondary" }> = {
-  pre_ordered: { label: "Pre-ordered", variant: "warning" },
-  ready_for_pickup: { label: "Ready for pickup", variant: "info" },
-  completed: { label: "Completed", variant: "success" },
-  cancelled: { label: "Cancelled", variant: "secondary" },
-};
+type StatusFilter = "all" | PreOrderStatus;
 
 function formatExpectedDate(value?: string) {
   if (!value) return "No target date";
@@ -56,6 +54,7 @@ function formatExpectedDate(value?: string) {
 
 export default function PreOrdersPage() {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const { data: preOrders = [], isLoading } = useListPreOrders();
   const updatePreOrder = useUpdatePreOrder();
   const setStatus = useSetPreOrderStatus();
@@ -69,6 +68,7 @@ export default function PreOrdersPage() {
   const [editExpectedDate, setEditExpectedDate] = useState("");
   const [editNotes, setEditNotes] = useState("");
   const [isBusy, setIsBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PreOrder | null>(null);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -123,6 +123,26 @@ export default function PreOrdersPage() {
     }
   };
 
+  const handleCheckout = (order: PreOrder) => {
+    if (order.status !== "ready_for_pickup" || order.transactionId) {
+      toast({
+        title: "Checkout unavailable",
+        description: order.transactionId
+          ? "This pre-order already has a linked sale."
+          : "Only arrived pre-orders can be checked out.",
+        variant: "destructive",
+      });
+      return;
+    }
+    try {
+      sessionStorage.setItem(CHECKOUT_PREORDER_KEY, String(order.id));
+    } catch {
+      toast({ title: "Could not open checkout", description: "Browser storage is unavailable.", variant: "destructive" });
+      return;
+    }
+    navigate("/pos");
+  };
+
   const handleSaveEdit = async () => {
     if (!editing) return;
     setIsBusy(true);
@@ -148,12 +168,17 @@ export default function PreOrdersPage() {
     }
   };
 
-  const handleDelete = async (order: PreOrder) => {
-    if (!confirm(`Delete ${order.preOrderNumber || "this pre-order"}? This cannot be undone.`)) return;
+  const handleDelete = (order: PreOrder) => {
+    setDeleteTarget(order);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
     setIsBusy(true);
     try {
-      await deletePreOrder.mutateAsync({ id: order.id });
+      await deletePreOrder.mutateAsync({ id: deleteTarget.id });
       toast({ title: "Pre-order deleted" });
+      setDeleteTarget(null);
       setDetailId(null);
       setEditId(null);
     } catch (error) {
@@ -193,15 +218,12 @@ export default function PreOrdersPage() {
             <span className="ml-2 text-sm font-normal text-muted-foreground">{filtered.length}</span>
           </CardTitle>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search pre-orders..."
-                className="pl-9 sm:w-64"
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onValueChange={setSearch}
+              placeholder="Search pre-orders..."
+              containerClassName="sm:w-64"
+            />
             <Tabs value={statusFilter} onValueChange={(value) => setStatusFilter(value as StatusFilter)}>
               <TabsList>
                 <TabsTrigger value="all">All</TabsTrigger>
@@ -215,7 +237,7 @@ export default function PreOrdersPage() {
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
+            <ListSkeleton rows={5} />
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={Package}
@@ -234,9 +256,8 @@ export default function PreOrdersPage() {
           ) : (
             <div className="divide-y divide-border/60">
               {filtered.map((order) => {
-                const meta = statusMeta[order.status] || statusMeta.pre_ordered;
                 const canArrive = order.status === "pre_ordered";
-                const canComplete = order.status === "ready_for_pickup";
+                const canCheckout = order.status === "ready_for_pickup" && !order.transactionId;
                 const isClosed = order.status === "completed" || order.status === "cancelled";
                 return (
                   <div
@@ -245,7 +266,7 @@ export default function PreOrdersPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={meta.variant}>{meta.label}</Badge>
+                        <PreOrderStatusBadge status={order.status} />
                         <span className="font-mono text-sm font-medium text-foreground">
                           {order.preOrderNumber || `PO-#${order.id}`}
                         </span>
@@ -289,14 +310,14 @@ export default function PreOrdersPage() {
                           <Truck className="h-3.5 w-3.5" /> Mark arrived
                         </Button>
                       )}
-                      {canComplete && (
+                      {canCheckout && (
                         <Button
                           size="sm"
                           className="gap-1.5"
                           disabled={isBusy}
-                          onClick={() => void runStatusChange(order, "completed")}
+                          onClick={() => handleCheckout(order)}
                         >
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Complete
+                          <CreditCard className="h-3.5 w-3.5" /> Checkout
                         </Button>
                       )}
                       {!isClosed && (
@@ -331,9 +352,7 @@ export default function PreOrdersPage() {
           {detail && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={statusMeta[detail.status]?.variant || "warning"}>
-                  {statusMeta[detail.status]?.label || detail.status}
-                </Badge>
+                <PreOrderStatusBadge status={detail.status} />
                 {detail.customerPhone && (
                   <span className="text-sm text-muted-foreground">{detail.customerPhone}</span>
                 )}
@@ -373,6 +392,12 @@ export default function PreOrdersPage() {
                   <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Notes</p>
                   <p className="mt-1 whitespace-pre-wrap">{detail.notes}</p>
                 </div>
+              )}
+
+              {detail.status === "ready_for_pickup" && !detail.transactionId && (
+                <Button className="w-full gap-2" onClick={() => handleCheckout(detail)}>
+                  <CreditCard className="h-4 w-4" /> Checkout this pre-order
+                </Button>
               )}
 
               <div className="grid gap-2 sm:grid-cols-2">
@@ -431,6 +456,17 @@ export default function PreOrdersPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        variant="destructive"
+        loading={isBusy}
+        title={`Delete ${deleteTarget?.preOrderNumber || "this pre-order"}?`}
+        description="This permanently removes the pre-order record. This cannot be undone."
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

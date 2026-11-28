@@ -10,7 +10,7 @@ import {
 } from "@/lib/offline-api";
 import { formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, ListSkeleton, EmptyState, ConfirmDialog } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +41,7 @@ export default function BackjobsPage() {
   const deleteBackjob = useDeleteBackjob();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
   
   const [formData, setFormData] = useState({
     customer: "",
@@ -102,15 +103,15 @@ export default function BackjobsPage() {
     });
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to delete this backjob entry?")) {
-      deleteBackjob.mutate({ id }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListBackjobsQueryKey() });
-          toast({ title: "Deleted successfully" });
-        }
-      });
-    }
+  const confirmDelete = () => {
+    if (!deleteId) return;
+    deleteBackjob.mutate({ id: deleteId }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListBackjobsQueryKey() });
+        setDeleteId(null);
+        toast({ title: "Deleted successfully" });
+      }
+    });
   };
 
   const statusVariant = (status: string) =>
@@ -151,9 +152,13 @@ export default function BackjobsPage() {
         </CardHeader>
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">Loading...</div>
+            <ListSkeleton rows={5} />
           ) : backjobs.length === 0 ? (
-            <div className="py-12 text-center text-sm text-muted-foreground">No backjobs found</div>
+            <EmptyState
+              icon={ShieldAlert}
+              title="No backjobs found"
+              description={statusFilter === "all" ? "Warranty return repairs will appear here once logged." : "No backjobs match the selected status."}
+            />
           ) : (
             <div className="divide-y divide-border/60">
               {backjobs.map((job) => (
@@ -187,7 +192,7 @@ export default function BackjobsPage() {
                         {job.status === "pending" ? "Start Repair" : "Mark Done"} <ArrowRight className="h-3 w-3" />
                       </Button>
                     )}
-                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => job.id && handleDelete(job.id)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => job.id && setDeleteId(job.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -274,6 +279,17 @@ export default function BackjobsPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteId)}
+        onOpenChange={(open) => { if (!open) setDeleteId(null); }}
+        variant="destructive"
+        loading={deleteBackjob.isPending}
+        title="Delete this backjob entry?"
+        description="This removes the backjob record permanently."
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

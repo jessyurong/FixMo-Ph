@@ -11,7 +11,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, TableSkeletonRows } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -44,7 +44,7 @@ function DrawerTable({ entries, isLoading }: {
         </TableHeader>
         <TableBody>
           {isLoading ? (
-            <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
+            <TableSkeletonRows columns={5} rows={5} />
           ) : !entries?.length ? (
             <TableRow><TableCell colSpan={5} className="py-10 text-center text-muted-foreground">No activity found</TableCell></TableRow>
           ) : (

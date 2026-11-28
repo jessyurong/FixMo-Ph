@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation } from "wouter";
 import {
   useGetServices,
@@ -9,6 +9,8 @@ import {
   useUpdatePendingJob,
   useCompleteTransaction,
   useCreatePreOrder,
+  useGetPreOrder,
+  useUpdatePreOrder,
   useCreateService,
   useCreateProduct,
   useGetTransactionRaw,
@@ -16,6 +18,7 @@ import {
   useCustomerNameSuggestions,
   usePhoneModelSuggestions,
   type JobCompletionResult,
+  type PreOrder,
   type PreOrderItem,
   type TransactionItem,
   type TransactionStatus,
@@ -35,6 +38,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { JobStatusBadge } from "@/components/status-badge";
 import {
   Dialog,
   DialogContent,
@@ -46,7 +50,8 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PageHeader } from "@/components/page";
+import { PageHeader, SearchInput, EmptyState, ConfirmDialog } from "@/components/page";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ItemCover } from "@/components/item-image";
 import {
   Select,
@@ -61,7 +66,6 @@ import {
   Plus,
   Trash2,
   ShoppingCart,
-  Search,
   Wrench,
   Package,
   CreditCard,
@@ -104,6 +108,8 @@ type EditingJob = {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 const OPEN_JOB_KEY = "jegz_open_job";
+/** Handoff key written by the Pre-Orders page when a arrived order is checked out. */
+const CHECKOUT_PREORDER_KEY = "jegz_checkout_preorder";
 
 export default function PosPage() {
   const [, setLocation] = useLocation();
@@ -141,6 +147,14 @@ export default function PosPage() {
   const [pendingSlip, setPendingSlip] = useState<PrintSource | null>(null);
   const [editingJob, setEditingJob] = useState<EditingJob | null>(null);
   const [openingJob, setOpeningJob] = useState(false);
+  const [fulfillingPreOrder, setFulfillingPreOrder] = useState<{
+    id: number;
+    preOrderNumber: string;
+  } | null>(null);
+  const [pendingPreOrderReplace, setPendingPreOrderReplace] = useState<PreOrder | null>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const cartCardRef = useRef<HTMLDivElement>(null);
+  const preOrderHandoffConsumed = useRef(false);
 
   // Custom item dialogs
   const [customServiceOpen, setCustomServiceOpen] = useState(false);
@@ -152,6 +166,7 @@ export default function PosPage() {
   const updatePendingJob = useUpdatePendingJob();
   const completeTransaction = useCompleteTransaction();
   const createPreOrder = useCreatePreOrder();
+  const updatePreOrder = useUpdatePreOrder();
   const createService = useCreateService();
   const createProduct = useCreateProduct();
 
@@ -161,8 +176,8 @@ export default function PosPage() {
     return Number.isFinite(value) && value >= 0 ? value : 20;
   }, [settings]);
 
-  const { data: rawServices } = useGetServices();
-  const { data: rawProducts } = useGetProducts();
+  const { data: rawServices, isLoading: servicesLoading } = useGetServices();
+  const { data: rawProducts, isLoading: productsLoading } = useGetProducts();
   const { data: rawTechnicians } = useGetTechnicians();
   const { data: customerNameOptions = [] } = useCustomerNameSuggestions();
   const { data: phoneModelOptions = [] } = usePhoneModelSuggestions();
@@ -190,6 +205,20 @@ export default function PosPage() {
 
   const { data: openedTransaction } = useGetTransactionRaw(openedJobId);
   const { data: openedItems } = useGetTransactionItems(openedJobId);
+
+  /*
+   * CHECKOUT A PRE-ORDER (from Pre-Orders: "Checkout")
+   * The pre-order id is stored in sessionStorage right before navigating here.
+   */
+  const checkoutPreOrderId = useMemo(() => {
+    try {
+      const raw = sessionStorage.getItem(CHECKOUT_PREORDER_KEY);
+      return raw ? Number(raw) : undefined;
+    } catch {
+      return undefined;
+    }
+  }, []);
+  const { data: checkoutPreOrder } = useGetPreOrder(checkoutPreOrderId);
 
   useEffect(() => {
     if (!openedJobId || !openedTransaction || !openedItems) return;
@@ -265,6 +294,192 @@ export default function PosPage() {
   };
 
   /*
+   * LOAD AN ARRIVED PRE-ORDER INTO CHECKOUT
+   * Items keep their agreed (markup-inclusive) price but become normal sale
+   * lines (isPreOrder: false) so completing the sale deducts stock.
+   */
+  useEffect(() => {
+    if (preOrderHandoffConsumed.current) return;
+    if (!checkoutPreOrderId || !checkoutPreOrder) return;
+    // Wait for the catalog so stock checks and cost values use real records.
+    if (servicesLoading || productsLoading) return;
+
+    const finishHandoff = () => {
+      try {
+        sessionStorage.removeItem(CHECKOUT_PREORDER_KEY);
+      } catch {
+        /* ignore */
+      }
+      preOrderHandoffConsumed.current = true;
+    };
+
+    if (checkoutPreOrder.status !== "ready_for_pickup" || checkoutPreOrder.transactionId) {
+      toast({
+        title: "Pre-order cannot be checked out",
+        description: checkoutPreOrder.transactionId
+          ? "This pre-order already has a linked sale."
+          : "Only arrived pre-orders can be checked out.",
+        variant: "destructive",
+      });
+      finishHandoff();
+      return;
+    }
+
+    const applyPreOrderToCart = (preOrder: PreOrder) => {
+      const insufficient = (preOrder.items || []).find((item) => {
+        if (item.type !== "product" || !item.refId) return false;
+        const catalog = products.find((p) => Number(p.id) === Number(item.refId));
+        return catalog ? availableOf(catalog) < Number(item.quantity || 1) : false;
+      });
+      if (insufficient) {
+        toast({
+          title: "Not enough stock",
+          description: `"${insufficient.name}" does not have enough available stock to fulfill this pre-order.`,
+          variant: "destructive",
+        });
+        return;
+      }
+
+      const restored: CartItem[] = (preOrder.items || []).map((item, index) => {
+        const catalogProduct = products.find((p) => Number(p.id) === Number(item.refId));
+        const catalogService = services.find((s) => Number(s.id) === Number(item.refId));
+        return {
+          id: item.refId || `${item.type}-${index}`,
+          refId: Number(item.refId || 0),
+          name: item.name,
+          price: Number(item.price || 0),
+          quantity: Number(item.quantity || 1),
+          type: item.type === "service" ? "service" : "product",
+          stock: item.type === "product" && catalogProduct ? availableOf(catalogProduct) : undefined,
+          cost:
+            item.type === "service"
+              ? Number(catalogService?.cost ?? 0)
+              : Number(catalogProduct?.cost ?? 0) || undefined,
+          isPreOrder: false,
+          basePrice: item.basePrice,
+          markupPercentage: item.markupPercentage,
+          markupAmount: item.markupAmount,
+          isCustom: item.isCustom,
+          notes: item.notes,
+        };
+      });
+
+      setCart(restored);
+      setCustomerName(preOrder.customerName || "");
+      setCustomerPhone(preOrder.customerPhone || "");
+      setDeposit(String(preOrder.deposit || 0));
+      setPaymentMethod(preOrder.paymentMethod || "cash");
+      setNotes(
+        `Fulfilled ${preOrder.preOrderNumber || "pre-order"}${
+          preOrder.notes ? ` — ${preOrder.notes}` : ""
+        }`,
+      );
+      setFulfillingPreOrder({
+        id: preOrder.id,
+        preOrderNumber: preOrder.preOrderNumber || `PO-#${preOrder.id}`,
+      });
+      setCheckoutOpen(true);
+      toast({
+        title: "Pre-order loaded",
+        description: "Review the items and enter the phone model to complete the sale.",
+      });
+    };
+
+    if (cart.length > 0) {
+      setPendingPreOrderReplace(checkoutPreOrder);
+      finishHandoff();
+      return;
+    }
+
+    applyPreOrderToCart(checkoutPreOrder);
+    finishHandoff();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkoutPreOrderId, checkoutPreOrder, products, services]);
+
+  const confirmReplaceCartWithPreOrder = () => {
+    if (!pendingPreOrderReplace) return;
+    const preOrder = pendingPreOrderReplace;
+    setPendingPreOrderReplace(null);
+
+    const insufficient = (preOrder.items || []).find((item) => {
+      if (item.type !== "product" || !item.refId) return false;
+      const catalog = products.find((p) => Number(p.id) === Number(item.refId));
+      return catalog ? availableOf(catalog) < Number(item.quantity || 1) : false;
+    });
+    if (insufficient) {
+      toast({
+        title: "Not enough stock",
+        description: `"${insufficient.name}" does not have enough available stock to fulfill this pre-order.`,
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const restored: CartItem[] = (preOrder.items || []).map((item, index) => {
+      const catalogProduct = products.find((p) => Number(p.id) === Number(item.refId));
+      const catalogService = services.find((s) => Number(s.id) === Number(item.refId));
+      return {
+        id: item.refId || `${item.type}-${index}`,
+        refId: Number(item.refId || 0),
+        name: item.name,
+        price: Number(item.price || 0),
+        quantity: Number(item.quantity || 1),
+        type: item.type === "service" ? "service" : "product",
+        stock: item.type === "product" && catalogProduct ? availableOf(catalogProduct) : undefined,
+        cost:
+          item.type === "service"
+            ? Number(catalogService?.cost ?? 0)
+            : Number(catalogProduct?.cost ?? 0) || undefined,
+        isPreOrder: false,
+        basePrice: item.basePrice,
+        markupPercentage: item.markupPercentage,
+        markupAmount: item.markupAmount,
+        isCustom: item.isCustom,
+        notes: item.notes,
+      };
+    });
+
+    setCart(restored);
+    setCustomerName(preOrder.customerName || "");
+    setCustomerPhone(preOrder.customerPhone || "");
+    setDeposit(String(preOrder.deposit || 0));
+    setPaymentMethod(preOrder.paymentMethod || "cash");
+    setNotes(
+      `Fulfilled ${preOrder.preOrderNumber || "pre-order"}${
+        preOrder.notes ? ` — ${preOrder.notes}` : ""
+      }`,
+    );
+    setFulfillingPreOrder({
+      id: preOrder.id,
+      preOrderNumber: preOrder.preOrderNumber || `PO-#${preOrder.id}`,
+    });
+    setCheckoutOpen(true);
+    toast({
+      title: "Pre-order loaded",
+      description: "Review the items and enter the phone model to complete the sale.",
+    });
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+      if (isTyping || checkoutOpen || preOrderDialogOpen || customServiceOpen || customProductOpen) return;
+      if (e.key === "/" || e.key === "F2") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [checkoutOpen, preOrderDialogOpen, customServiceOpen, customProductOpen]);
+
+  /*
    * CART
    */
   const addToCart = (item: any, type: "service" | "product", asPreOrder = false) => {
@@ -274,6 +489,24 @@ export default function PosPage() {
     const finalPrice = asPreOrder
       ? round2(basePrice + (basePrice * preOrderMarkup) / 100)
       : basePrice;
+
+    const existing = cart.find(
+      (row) => row.id === itemId && row.type === type && Boolean(row.isPreOrder) === asPreOrder,
+    );
+    if (
+      existing &&
+      type === "product" &&
+      !asPreOrder &&
+      availableStock !== undefined &&
+      existing.quantity >= availableStock
+    ) {
+      toast({
+        title: "Stock limit reached",
+        description: `Only ${availableStock} unit${availableStock === 1 ? "" : "s"} available in stock.`,
+        variant: "destructive",
+      });
+      return;
+    }
 
     setCart((currentCart) => {
       const existingIndex = currentCart.findIndex(
@@ -356,6 +589,7 @@ export default function PosPage() {
     setPaymentMethod("cash");
     setEditingJob(null);
     setOpeningJob(false);
+    setFulfillingPreOrder(null);
     setReceipt(null);
     setPendingSlip(null);
   };
@@ -668,13 +902,36 @@ export default function PosPage() {
           paymentMethod === "cash"
             ? cash > 0
               ? cash
-              : round2(editingJob ? remainingDue : subtotal)
+              : round2(editingJob ? remainingDue : Math.max(0, subtotal - totalDeposit))
             : undefined,
       });
+      if (fulfillingPreOrder) {
+        try {
+          await updatePreOrder.mutateAsync({
+            id: fulfillingPreOrder.id,
+            data: {
+              status: "completed",
+              transactionId: result.id,
+              fulfilledAt: new Date().toISOString(),
+            },
+          });
+          toast({
+            title: "Pre-order fulfilled",
+            description: `${fulfillingPreOrder.preOrderNumber} was linked to ${result.jobNumber}.`,
+          });
+        } catch (error) {
+          toast({
+            title: "Sale completed, but pre-order update failed",
+            description: "Update the pre-order manually from the Pre-Orders page.",
+            variant: "destructive",
+          });
+        }
+      }
       setCheckoutOpen(false);
       setReceipt(result);
       setEditingJob(null);
       setOpeningJob(false);
+      setFulfillingPreOrder(null);
     } catch (error) {
       toast({
         title: "Could not complete the sale",
@@ -686,22 +943,19 @@ export default function PosPage() {
     }
   };
 
-  const loading = activeTab === "services" ? services.length === 0 : products.length === 0;
+  const loading = activeTab === "services" ? servicesLoading : productsLoading;
   const displayItems = activeTab === "services" ? filteredServices : filteredProducts;
-
-  const statusBadge = (status?: TransactionStatus) => {
-    const map: Record<string, { label: string; cls: string }> = {
-      pending: { label: "PENDING", cls: "border-warning/20 bg-warning/10 text-warning" },
-      in_progress: { label: "IN PROGRESS", cls: "border-info/20 bg-info/10 text-info" },
-      waiting_for_parts: { label: "WAITING FOR PARTS", cls: "border-violet-500/20 bg-violet-500/10 text-violet-500" },
-      pre_ordered: { label: "PRE-ORDERED", cls: "border-cyan-500/20 bg-cyan-500/10 text-cyan-600" },
-      ready_for_pickup: { label: "READY", cls: "border-info/20 bg-info/10 text-info" },
-      completed: { label: "COMPLETED", cls: "border-success/20 bg-success/10 text-success" },
-      cancelled: { label: "CANCELLED", cls: "border-border bg-muted text-muted-foreground" },
-    };
-    const entry = map[(status || "").toString().replace(/-/g, "_")] || map.pending;
-    return <Badge className={entry.cls}>{entry.label}</Badge>;
-  };
+  const cartQtyByKey = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of cart) {
+      const key = `${item.type}:${String(item.id)}`;
+      map.set(key, (map.get(key) || 0) + item.quantity);
+    }
+    return map;
+  }, [cart]);
+  const amountDueNow = round2(editingJob ? remainingDue : Math.max(0, subtotal - totalDeposit));
+  const cashNumeric = round2(Number(cashReceived) || 0);
+  const cashChange = round2(cashNumeric - amountDueNow);
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-4 overflow-hidden">
@@ -709,9 +963,11 @@ export default function PosPage() {
       <PageHeader
         title="Point of Sale"
         description={
-          editingJob
-            ? "Update the pending job or complete it when ready."
-            : "Add services and products to the transaction."
+          fulfillingPreOrder
+            ? `Fulfilling ${fulfillingPreOrder.preOrderNumber}. The balance is due now.`
+            : editingJob
+              ? "Update the pending job or complete it when ready."
+              : "Add services and products to the transaction."
         }
         actions={
           <>
@@ -739,28 +995,45 @@ export default function PosPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            {statusBadge(editingJob.status)}
+            <JobStatusBadge status={editingJob.status} />
             <Button variant="outline" size="sm" onClick={clearCart}>
               Cancel edit
             </Button>
           </div>
         </div>
       )}
+
+      {fulfillingPreOrder && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info/25 bg-info/10 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <CreditCard className="h-4 w-4 text-info" />
+            <div>
+              <p className="text-sm font-medium">
+                Fulfilling pre-order <span className="font-mono text-info">{fulfillingPreOrder.preOrderNumber}</span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Items are sale lines now (stock will be deducted). Enter the phone model to complete.
+              </p>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={clearCart}>
+            Cancel fulfillment
+          </Button>
+        </div>
+      )}
       </div>
 
       <div className="grid min-h-0 flex-1 gap-5 overflow-y-auto xl:grid-cols-[minmax(0,1fr)_420px] xl:overflow-hidden">
         {/* LEFT SIDE */}
-        <div className="flex min-h-0 min-w-0 flex-col">
+        <div className="flex min-h-0 min-w-0 flex-col gap-3">
           <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={`Search ${activeTab}...`}
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              ref={searchInputRef}
+              value={search}
+              onValueChange={setSearch}
+              placeholder={`Search ${activeTab}... (/ to focus)`}
+              containerClassName="flex-1"
+            />
             <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "services" | "products")}>
               <TabsList className="w-full sm:w-auto">
                 <TabsTrigger value="services" className="flex-1 gap-1.5 sm:flex-none">
@@ -774,11 +1047,44 @@ export default function PosPage() {
           </div>
 
           {openingJob && displayItems.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">Loading...</div>
-          ) : displayItems.length === 0 ? (
-            <div className="py-12 text-center text-muted-foreground">
-              No {activeTab} found{loading ? " — still loading..." : ""}
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="space-y-3 rounded-xl border border-border bg-card p-3">
+                  <Skeleton className="aspect-[4/3] w-full rounded-lg bg-muted/80" />
+                  <Skeleton className="h-4 w-3/4 bg-muted/80" />
+                  <Skeleton className="h-5 w-1/3 bg-muted/80" />
+                  <Skeleton className="h-8 w-full bg-muted/80" />
+                </div>
+              ))}
             </div>
+          ) : loading && displayItems.length === 0 ? (
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <div key={i} className="space-y-3 rounded-xl border border-border bg-card p-3">
+                  <Skeleton className="aspect-[4/3] w-full rounded-lg bg-muted/80" />
+                  <Skeleton className="h-4 w-3/4 bg-muted/80" />
+                  <Skeleton className="h-5 w-1/3 bg-muted/80" />
+                  <Skeleton className="h-8 w-full bg-muted/80" />
+                </div>
+              ))}
+            </div>
+          ) : displayItems.length === 0 ? (
+            <EmptyState
+              icon={activeTab === "services" ? Wrench : Package}
+              title={search ? `No ${activeTab} match "${search}"` : `No ${activeTab} yet`}
+              description={
+                search
+                  ? "Try another keyword or clear your search."
+                  : `Add ${activeTab} in the catalog or create a custom one for this sale.`
+              }
+              action={
+                search ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setSearch("")}>
+                    Clear search
+                  </Button>
+                ) : undefined
+              }
+            />
           ) : (
             <div className="min-h-[240px] flex-1 overflow-y-auto pr-1 xl:min-h-0">
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
@@ -789,21 +1095,29 @@ export default function PosPage() {
                 const isProduct = activeTab === "products";
                 const avails = isProduct ? availableOf(item) : undefined;
                 const outOfStock = isProduct && typeof avails === "number" && avails <= 0;
+                const inCartQty = cartQtyByKey.get(`${isProduct ? "product" : "service"}:${String(itemId)}`) || 0;
 
                 return (
                   <div
                     key={itemId}
                     className={cn(
                       "flex flex-col rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/40",
+                      inCartQty > 0 && "border-primary/50",
                       outOfStock && "opacity-60",
                     )}
                   >
-                    <ItemCover
-                      src={item.image}
-                      kind={isProduct ? "product" : "service"}
-                      alt={name}
-                      className="mb-3"
-                    />
+                    <div className="relative mb-3">
+                      <ItemCover
+                        src={item.image}
+                        kind={isProduct ? "product" : "service"}
+                        alt={name}
+                      />
+                      {inCartQty > 0 && (
+                        <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-sm">
+                          {inCartQty} in cart
+                        </span>
+                      )}
+                    </div>
                     <div className="flex items-start justify-between gap-2">
                       <p className="min-w-0 text-sm font-medium leading-snug">{name}</p>
                       {isProduct && avails !== undefined && (
@@ -873,7 +1187,7 @@ export default function PosPage() {
         </div>
 
         {/* CART */}
-        <Card className="flex min-h-[420px] w-full flex-col overflow-hidden xl:min-h-0 xl:w-[420px]">
+        <Card ref={cartCardRef} className="flex min-h-[420px] w-full flex-col overflow-hidden xl:min-h-0 xl:w-[420px]">
           <CardHeader className="shrink-0 pb-4">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -982,6 +1296,36 @@ export default function PosPage() {
         </Card>
       </div>
 
+      {cart.length > 0 && (
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-sm xl:hidden">
+          <button
+            type="button"
+            onClick={() => cartCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="min-w-0 text-left"
+          >
+            <p className="text-xs text-muted-foreground">
+              {totalItems} item{totalItems === 1 ? "" : "s"} in cart
+            </p>
+            <p className="text-base font-semibold tabular-nums text-primary">
+              {formatCurrency(subtotal)}
+            </p>
+          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => cartCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            >
+              Review
+            </Button>
+            <Button type="button" size="sm" onClick={() => setCheckoutOpen(true)}>
+              Checkout
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* CUSTOM SERVICE DIALOG */}
       <Dialog open={customServiceOpen} onOpenChange={setCustomServiceOpen}>
         <DialogContent className="sm:max-w-md">
@@ -1066,8 +1410,18 @@ export default function PosPage() {
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editingJob ? `Complete Job ${editingJob.jobNumber}` : "Complete Transaction"}</DialogTitle>
-            <DialogDescription>Customer and payment details for this job.</DialogDescription>
+            <DialogTitle>
+              {fulfillingPreOrder
+                ? `Checkout ${fulfillingPreOrder.preOrderNumber}`
+                : editingJob
+                  ? `Complete Job ${editingJob.jobNumber}`
+                  : "Complete Transaction"}
+            </DialogTitle>
+            <DialogDescription>
+              {fulfillingPreOrder
+                ? "The deposit is applied. Collect the remaining balance and complete the sale."
+                : "Customer and payment details for this job."}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -1151,7 +1505,11 @@ export default function PosPage() {
                   placeholder="0"
                 />
                 <p className="text-xs text-muted-foreground">
-                  {hasPreOrder ? "Pre-orders usually ask for a deposit." : "Optional deposit for pending jobs."}
+                  {fulfillingPreOrder
+                    ? "Deposit already collected for this pre-order — the remaining balance is due now."
+                    : hasPreOrder
+                      ? "Pre-orders usually ask for a deposit."
+                      : "Optional deposit for pending jobs."}
                 </p>
               </div>
               {paymentMethod === "cash" && (
@@ -1162,10 +1520,44 @@ export default function PosPage() {
                     min={0}
                     value={cashReceived}
                     onChange={(e) => setCashReceived(e.target.value)}
-                    placeholder={String(round2(editingJob ? remainingDue : subtotal))}
+                    placeholder={String(amountDueNow)}
+                    className="tabular-nums"
                   />
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "Exact", val: amountDueNow },
+                      { label: "₱100", val: 100 },
+                      { label: "₱500", val: 500 },
+                      { label: "₱1,000", val: 1000 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => setCashReceived(String(preset.val))}
+                        className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                  {cashReceived.trim() !== "" && cashNumeric > 0 && (
+                    <p
+                      className={cn(
+                        "text-xs font-medium tabular-nums",
+                        cashChange >= 0 ? "text-success" : "text-destructive",
+                      )}
+                    >
+                      {cashChange >= 0
+                        ? `Change: ${formatCurrency(cashChange)}`
+                        : `Short by: ${formatCurrency(Math.abs(cashChange))}`}
+                    </p>
+                  )}
                   <p className="text-xs text-muted-foreground">
-                    {editingJob ? "Amount tendered now; the deposit you already collected remains recorded." : "Amount tendered at the register."}
+                    {editingJob
+                      ? "Amount tendered now; the deposit you already collected remains recorded."
+                      : totalDeposit > 0
+                        ? "Amount tendered now for the balance after the deposit."
+                        : "Amount tendered at the register."}
                   </p>
                 </div>
               )}
@@ -1197,7 +1589,13 @@ export default function PosPage() {
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">
-              <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={handleSavePending}>
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                disabled={isSubmitting || !!fulfillingPreOrder}
+                onClick={handleSavePending}
+              >
                 <Save className="mr-2 h-4 w-4" />
                 {editingJob ? "Save changes" : "Save as pending"}
               </Button>
@@ -1342,7 +1740,7 @@ export default function PosPage() {
                   {new Date(receipt.createdAt).toLocaleString("en-PH")}
                 </p>
                 <div className="mt-2 flex justify-center gap-2">
-                  {statusBadge(receipt.status)}
+                  <JobStatusBadge status={receipt.status} />
                   <Badge variant={receipt.paymentMethod === "gcash" ? "info" : "warning"}>
                     {receipt.paymentMethod.toUpperCase()}
                   </Badge>
@@ -1445,6 +1843,15 @@ export default function PosPage() {
           )}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(pendingPreOrderReplace)}
+        onOpenChange={(open) => { if (!open) setPendingPreOrderReplace(null); }}
+        title="Replace current cart?"
+        description="Your cart already has items. Loading this pre-order will replace them."
+        confirmLabel="Replace cart"
+        onConfirm={confirmReplaceCartWithPreOrder}
+      />
     </div>
   );
 }

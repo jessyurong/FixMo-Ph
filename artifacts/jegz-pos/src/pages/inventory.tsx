@@ -9,7 +9,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency, rankFirst } from "@/lib/utils";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, SearchInput, TableSkeletonRows, EmptyState, ConfirmDialog } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,7 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Plus, Edit, Trash2, ImagePlus, X } from "lucide-react";
+import { Plus, Edit, Trash2, ImagePlus, X, Package } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
@@ -49,6 +49,7 @@ export default function InventoryPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -121,15 +122,15 @@ export default function InventoryPage() {
     }
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to delete this product?")) {
-      deleteProduct.mutate({ id }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
-          toast({ title: "Deleted successfully" });
-        },
-      });
-    }
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    deleteProduct.mutate({ id: deleteTarget.id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
+        setDeleteTarget(null);
+        toast({ title: "Deleted successfully" });
+      },
+    });
   };
 
   const deviceTypeBadge = (dt: string) => {
@@ -159,15 +160,12 @@ export default function InventoryPage() {
               <TabsTrigger value="iphone">iPhone</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="relative w-full sm:w-72">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search products by name or category..."
-              className="pl-9"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            placeholder="Search products by name or category..."
+            containerClassName="w-full sm:w-72"
+            value={search}
+            onValueChange={setSearch}
+          />
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -185,9 +183,18 @@ export default function InventoryPage() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
+                <TableSkeletonRows columns={8} rows={6} />
               ) : products.length === 0 ? (
-                <TableRow><TableCell colSpan={8} className="py-10 text-center text-muted-foreground">No products found</TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={8} className="p-0">
+                    <EmptyState
+                      icon={Package}
+                      title={search ? "No matching products" : "No products yet"}
+                      description={search ? "Try another keyword or device tab." : "Add parts and accessories to track stock and pricing."}
+                      action={search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button> : undefined}
+                    />
+                  </TableCell>
+                </TableRow>
               ) : (
                 products.map((product) => {
                   const reorderPoint = (product as any).reorderPoint ?? DEFAULT_REORDER_POINT;
@@ -207,9 +214,9 @@ export default function InventoryPage() {
                       </TableCell>
                       <TableCell className="text-muted-foreground">{product.category}</TableCell>
                       <TableCell>{deviceTypeBadge(product.deviceType || "both")}</TableCell>
-                      <TableCell className="text-right text-muted-foreground">{formatCurrency(cost)}</TableCell>
-                      <TableCell className="text-right font-semibold text-foreground">{formatCurrency(sellingPrice)}</TableCell>
-                      <TableCell className="text-right text-success">{formatCurrency(sellingPrice - cost)}</TableCell>
+                      <TableCell className="text-right tabular-nums text-muted-foreground">{formatCurrency(cost)}</TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums text-foreground">{formatCurrency(sellingPrice)}</TableCell>
+                      <TableCell className="text-right tabular-nums text-success">{formatCurrency(sellingPrice - cost)}</TableCell>
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           <Badge
@@ -227,7 +234,7 @@ export default function InventoryPage() {
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => openEdit(product)}>
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => product.id && handleDelete(product.id)}>
+                          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => product.id && setDeleteTarget({ id: product.id, name: product.name })}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -337,6 +344,17 @@ export default function InventoryPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        variant="destructive"
+        loading={deleteProduct.isPending}
+        title={`Delete "${deleteTarget?.name || "product"}"?`}
+        description="This removes the product from your inventory catalog."
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

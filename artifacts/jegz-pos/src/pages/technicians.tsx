@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { 
-  useListTechnicians, 
-  useCreateTechnician, 
+import {
+  useListTechnicians,
+  useCreateTechnician,
   useDeleteTechnician,
   getListTechniciansQueryKey
 } from "@/lib/offline-api";
 import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, TableSkeletonRows, EmptyState, ConfirmDialog } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,11 +21,12 @@ export default function TechniciansPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: technicians = [], isLoading } = useListTechnicians();
-  
+
   const createTechnician = useCreateTechnician();
   const deleteTechnician = useDeleteTechnician();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     role: "Senior Technician"
@@ -33,8 +34,8 @@ export default function TechniciansPage() {
 
   const handleSave = () => {
     if (!formData.name) { toast({ title: "Name is required", variant: "destructive" }); return; }
-    
-    createTechnician.mutate({ data: formData }, { 
+
+    createTechnician.mutate({ data: formData }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListTechniciansQueryKey() });
         setModalOpen(false);
@@ -44,15 +45,15 @@ export default function TechniciansPage() {
     });
   };
 
-  const handleDelete = (id: number) => {
-    if (confirm("Are you sure you want to remove this technician?")) {
-      deleteTechnician.mutate({ id }, {
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: getListTechniciansQueryKey() });
-          toast({ title: "Technician removed" });
-        }
-      });
-    }
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    deleteTechnician.mutate({ id: deleteTarget.id }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getListTechniciansQueryKey() });
+        setDeleteTarget(null);
+        toast({ title: "Technician removed" });
+      }
+    });
   };
 
   return (
@@ -85,9 +86,17 @@ export default function TechniciansPage() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
+                <TableSkeletonRows columns={6} rows={4} />
               ) : technicians.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No technicians found</TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={6} className="p-0">
+                    <EmptyState
+                      icon={UserCircle}
+                      title="No technicians yet"
+                      description="Add technicians to assign repairs and track completed jobs."
+                    />
+                  </TableCell>
+                </TableRow>
               ) : (
                 technicians.map((tech) => (
                   <TableRow key={tech.id}>
@@ -98,10 +107,10 @@ export default function TechniciansPage() {
                     </TableCell>
                     <TableCell className="font-medium">{tech.name}</TableCell>
                     <TableCell className="text-muted-foreground">{tech.role}</TableCell>
-                    <TableCell className="text-center font-medium">{tech.jobsDone}</TableCell>
-                    <TableCell className="text-right font-semibold text-foreground">{formatCurrency(tech.totalSales ?? 0)}</TableCell>
+                    <TableCell className="text-center font-medium tabular-nums">{tech.jobsDone}</TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums text-foreground">{formatCurrency(tech.totalSales ?? 0)}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => handleDelete(tech.id)}>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" onClick={() => setDeleteTarget({ id: tech.id, name: tech.name })}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </TableCell>
@@ -121,11 +130,11 @@ export default function TechniciansPage() {
           <div className="space-y-4 py-4">
             <div className="space-y-2">
               <Label>Full Name</Label>
-              <Input value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="e.g. John Doe" />
+              <Input value={formData.name} onChange={e => setFormData({ ...formData, name: e.target.value })} placeholder="e.g. John Doe" />
             </div>
             <div className="space-y-2">
               <Label>Role / Specialty</Label>
-              <Input value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} placeholder="e.g. iPhone Specialist" />
+              <Input value={formData.role} onChange={e => setFormData({ ...formData, role: e.target.value })} placeholder="e.g. iPhone Specialist" />
             </div>
           </div>
           <DialogFooter>
@@ -136,6 +145,17 @@ export default function TechniciansPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        variant="destructive"
+        loading={deleteTechnician.isPending}
+        title={`Remove "${deleteTarget?.name || "technician"}"?`}
+        description="This removes the technician from your active roster. Historical jobs stay intact."
+        confirmLabel="Remove"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

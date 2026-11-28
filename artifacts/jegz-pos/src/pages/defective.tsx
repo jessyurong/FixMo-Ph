@@ -1,14 +1,14 @@
 import { useState } from "react";
-import { 
-  useListDefectiveItems, 
-  useCreateDefectiveItem, 
+import {
+  useListDefectiveItems,
+  useCreateDefectiveItem,
   useListProducts,
   getListDefectiveItemsQueryKey,
   getListProductsQueryKey
 } from "@/lib/offline-api";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader, StatGroup, Stat } from "@/components/page";
+import { PageHeader, StatGroup, Stat, TableSkeletonRows, EmptyState } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +24,7 @@ export default function DefectiveItemsPage() {
   const queryClient = useQueryClient();
   const { data: defectiveItems = [], isLoading } = useListDefectiveItems();
   const { data: products = [] } = useListProducts();
-  
+
   const createDefectiveItem = useCreateDefectiveItem();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -56,11 +56,13 @@ export default function DefectiveItemsPage() {
       return;
     }
 
-    createDefectiveItem.mutate({ data: {
-      productId: formData.productId,
-      quantity: formData.quantity,
-      reason: formData.reason
-    }}, { 
+    createDefectiveItem.mutate({
+      data: {
+        productId: formData.productId,
+        quantity: formData.quantity,
+        reason: formData.reason
+      }
+    }, {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: getListDefectiveItemsQueryKey() });
         queryClient.invalidateQueries({ queryKey: getListProductsQueryKey() });
@@ -106,17 +108,25 @@ export default function DefectiveItemsPage() {
             </TableHeader>
             <TableBody>
               {isLoading ? (
-                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
+                <TableSkeletonRows columns={6} rows={4} />
               ) : defectiveItems.length === 0 ? (
-                <TableRow><TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No defective items logged</TableCell></TableRow>
+                <TableRow>
+                  <TableCell colSpan={6} className="p-0">
+                    <EmptyState
+                      icon={AlertTriangle}
+                      title="No defective items logged"
+                      description="Damaged or unusable stock logged here automatically deducts from inventory."
+                    />
+                  </TableCell>
+                </TableRow>
               ) : (
                 defectiveItems.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="text-muted-foreground">{formatDate(String(item.createdAt || ''))}</TableCell>
                     <TableCell className="font-medium">{item.productName}</TableCell>
-                    <TableCell className="text-center font-medium text-destructive">{item.quantity}</TableCell>
-                    <TableCell className="text-right text-muted-foreground">{formatCurrency(Number(item.costPerUnit || 0))}</TableCell>
-                    <TableCell className="text-right font-medium text-destructive">{formatCurrency(Number(item.totalLoss || 0))}</TableCell>
+                    <TableCell className="text-center font-medium tabular-nums text-destructive">{item.quantity}</TableCell>
+                    <TableCell className="text-right tabular-nums text-muted-foreground">{formatCurrency(Number(item.costPerUnit || 0))}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums text-destructive">{formatCurrency(Number(item.totalLoss || 0))}</TableCell>
                     <TableCell className="text-muted-foreground">{item.reason}</TableCell>
                   </TableRow>
                 ))
@@ -137,7 +147,7 @@ export default function DefectiveItemsPage() {
             </div>
             <div className="space-y-2">
               <Label>Product / Part</Label>
-              <Select value={formData.productId?.toString() || ""} onValueChange={v => setFormData({...formData, productId: parseInt(v)})}>
+              <Select value={formData.productId?.toString() || ""} onValueChange={v => setFormData({ ...formData, productId: parseInt(v) })}>
                 <SelectTrigger>
                   <SelectValue placeholder="Select product" />
                 </SelectTrigger>
@@ -152,18 +162,18 @@ export default function DefectiveItemsPage() {
             </div>
             <div className="space-y-2">
               <Label>Quantity</Label>
-              <Input 
-                type="number" 
-                value={formData.quantity || ""} 
-                onChange={e => setFormData({...formData, quantity: parseInt(e.target.value) || 0})} 
+              <Input
+                type="number"
+                value={formData.quantity || ""}
+                onChange={e => setFormData({ ...formData, quantity: parseInt(e.target.value) || 0 })}
               />
             </div>
             <div className="space-y-2">
               <Label>Reason</Label>
-              <Input 
-                value={formData.reason} 
-                onChange={e => setFormData({...formData, reason: e.target.value})} 
-                placeholder="e.g. Broken screen out of the box" 
+              <Input
+                value={formData.reason}
+                onChange={e => setFormData({ ...formData, reason: e.target.value })}
+                placeholder="e.g. Broken screen out of the box"
               />
             </div>
           </div>

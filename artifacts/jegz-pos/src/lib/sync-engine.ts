@@ -55,6 +55,20 @@ const CLOUD_TABLE: Record<SyncTableName, string> = {
   activityLogs: 'activity_logs',
 };
 
+/** Tables that carry per-user workspace ownership. */
+const OWNED_SYNC_TABLES = new Set<SyncTableName>([
+  'products',
+  'services',
+  'technicians',
+  'transactions',
+  'transactionItems',
+  'preOrders',
+  'cashDrawerEntries',
+  'gcashDrawerEntries',
+  'defectiveItems',
+  'backjobs',
+]);
+
 const PULL_ORDER: SyncTableName[] = [
   'products',
   'services',
@@ -273,6 +287,7 @@ export function toCloudRow(
     created_at: createdAt,
     updated_at: updatedAt,
     deleted_at: str(row.deletedAt),
+    ...(OWNED_SYNC_TABLES.has(table) ? { owner_sync_id: str(row.ownerSyncId) || null } : {}),
   };
 
   switch (table) {
@@ -479,6 +494,7 @@ export function fromCloudRow(
     createdAt: str(row.created_at) || undefined,
     updatedAt: str(row.updated_at) || undefined,
     deletedAt: undefined,
+    ownerSyncId: OWNED_SYNC_TABLES.has(table) ? str(row.owner_sync_id) || undefined : undefined,
   };
 
   switch (table) {

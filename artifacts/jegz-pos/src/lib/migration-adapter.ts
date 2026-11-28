@@ -8,6 +8,7 @@
  */
 
 import { localDb } from './local-db';
+import { normalizeLegacyReceiptFooter, normalizeLegacyShopName } from './shop-profile';
 import { exportBackup } from './backup-restore';
 import { normalizeStatus, ensureJobNumbers } from './offline-data-services';
 import { queueAllLocalRecords } from './sync-engine';
@@ -544,10 +545,10 @@ function decomposeLegacySettings(legacySettings: any[] | undefined): { key: stri
   if (!row || typeof row !== 'object') return [];
 
   const entries: [string, any][] = [
-    ['storeName', row.storeName],
+    ['storeName', normalizeLegacyShopName(row.storeName) ?? row.storeName],
     ['storeAddress', row.storeAddress],
     ['contactNumber', row.contactNumber],
-    ['receiptFooter', row.receiptFooter],
+    ['receiptFooter', normalizeLegacyReceiptFooter(row.receiptFooter) ?? row.receiptFooter],
     ['warrantyNote', row.warrantyNote],
     ['lowStockThreshold', row.lowStockThreshold],
     ['allowNegativeStock', row.allowNegativeStock],

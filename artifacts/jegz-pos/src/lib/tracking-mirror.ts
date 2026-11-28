@@ -24,7 +24,7 @@ import {
 } from './db-types';
 import { generateTrackingToken } from './tracking-token';
 import { isSupabaseConfigured, trackingChannelName } from './tracking-config';
-import { DEFAULT_SHOP_NAME } from './shop-profile';
+import { DEFAULT_SHOP_NAME, normalizeLegacyShopName } from './shop-profile';
 import { getAuthenticatedShopClient, supabaseErrorMessage } from './supabase-shop';
 import { queueTransactionSync } from './sync-engine';
 
@@ -183,7 +183,7 @@ async function loadShopName(): Promise<string> {
   try {
     const rows = await localDb.settings.toArray();
     const storeName = rows.find((row) => row.key === 'storeName')?.value;
-    return cleanText(storeName, 120) || DEFAULT_SHOP_NAME;
+    return normalizeLegacyShopName(cleanText(storeName, 120)) || DEFAULT_SHOP_NAME;
   } catch {
     return DEFAULT_SHOP_NAME;
   }

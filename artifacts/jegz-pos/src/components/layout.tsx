@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link, useLocation } from "wouter";
 import { useGetDashboard, useShopProfile } from "@/lib/offline-api";
+import { getSyncStatus, syncNow } from "@/lib/sync-engine";
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -24,11 +25,32 @@ import {
   Settings,
   ClipboardList,
   X,
+  Search,
+  RefreshCw,
+  WifiOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import { useToast } from "@/hooks/use-toast";
 import { useTheme, type Theme } from "@/lib/theme-context";
 import { useAuth, hasPermission, type Permission } from "@/lib/auth-context";
+
+const SIDEBAR_COLLAPSED_KEY = "jegz_sidebar_collapsed";
+
+type SyncSnapshot = Awaited<ReturnType<typeof getSyncStatus>>;
 
 type NavItem = {
   href: string;
@@ -94,14 +116,85 @@ const THEMES: ThemeOption[] = [
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const [location] = useLocation();
-  const [collapsed, setCollapsed] = useState(false);
+  const [location, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [themePickerOpen, setThemePickerOpen] = useState(false);
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<SyncSnapshot | null>(null);
+  const [syncing, setSyncing] = useState(false);
   const { data: dashboard } = useGetDashboard();
   const { theme, setTheme } = useTheme();
   const { user, logout } = useAuth();
   const shopProfile = useShopProfile();
+
+  const toggleCollapsed = (next: boolean) => {
+    setCollapsed(next);
+    try {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const refreshSyncStatus = useCallback(async () => {
+    try {
+      const next = await getSyncStatus();
+      setSyncStatus(next);
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshSyncStatus();
+    const timer = setInterval(() => void refreshSyncStatus(), 15_000);
+    const onNetworkChange = () => void refreshSyncStatus();
+    window.addEventListener("online", onNetworkChange);
+    window.addEventListener("offline", onNetworkChange);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("online", onNetworkChange);
+      window.removeEventListener("offline", onNetworkChange);
+    };
+  }, [refreshSyncStatus]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCommandOpen((open) => !open);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const handleManualSync = async () => {
+    if (syncing || !syncStatus?.configured) return;
+    setSyncing(true);
+    try {
+      await syncNow();
+      await refreshSyncStatus();
+      toast({ title: "Cloud sync up to date" });
+    } catch (error) {
+      await refreshSyncStatus();
+      toast({
+        title: "Sync incomplete",
+        description: error instanceof Error ? error.message : "Could not sync right now.",
+        variant: "destructive",
+      });
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const [time, setTime] = useState(new Date());
   useEffect(() => {
@@ -123,6 +216,32 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const currentTheme = THEMES.find((t) => t.id === theme)!;
   const lowStockCount = dashboard?.lowStockCount || 0;
   const pendingCount = dashboard?.pendingCount || 0;
+  const totalQueued = (syncStatus?.pending ?? 0) + (syncStatus?.trackingPending ?? 0);
+  const hasSyncError = Boolean(syncStatus?.lastError || syncStatus?.authError);
+
+  const syncLabel = !syncStatus?.configured
+    ? "Local storage"
+    : syncing
+      ? "Syncing..."
+      : !syncStatus.online
+        ? totalQueued > 0
+          ? `Offline · ${totalQueued} queued`
+          : "Offline"
+        : hasSyncError
+          ? "Sync issue"
+          : totalQueued > 0
+            ? `${totalQueued} pending sync`
+            : "Cloud synced";
+
+  const syncDotClass = !syncStatus?.configured
+    ? "bg-muted-foreground/50"
+    : syncing
+      ? "bg-info animate-pulse"
+      : !syncStatus.online || hasSyncError
+        ? "bg-warning"
+        : totalQueued > 0
+          ? "bg-primary"
+          : "bg-success";
 
   const visibleGroups = navGroups
     .map((group) => ({
@@ -157,7 +276,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-3">
           <button
             type="button"
-            onClick={() => collapsed && setCollapsed(false)}
+            onClick={() => collapsed && toggleCollapsed(false)}
             className={cn(
               "flex min-w-0 flex-1 items-center gap-2.5 text-left",
               collapsed && "cursor-pointer",
@@ -186,7 +305,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setCollapsed(true)}
+              onClick={() => toggleCollapsed(true)}
               className="hidden h-8 w-8 shrink-0 text-muted-foreground lg:inline-flex"
               title="Collapse sidebar"
             >
@@ -202,6 +321,33 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           >
             <X className="h-4 w-4" />
           </Button>
+        </div>
+
+        {/* Quick jump */}
+        <div className="shrink-0 px-2 pt-2.5">
+          <Tooltip open={collapsed ? undefined : false}>
+            <TooltipTrigger asChild>
+              <button
+                type="button"
+                onClick={() => setCommandOpen(true)}
+                className={cn(
+                  "flex w-full items-center gap-2 rounded-lg border border-sidebar-border/80 bg-sidebar-accent/40 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                  collapsed && "justify-center px-0",
+                )}
+              >
+                <Search className="h-3.5 w-3.5 shrink-0" />
+                {!collapsed && (
+                  <>
+                    <span className="flex-1 text-left">Quick jump...</span>
+                    <kbd className="rounded border border-border/80 bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                      Ctrl K
+                    </kbd>
+                  </>
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Quick jump (Ctrl+K)</TooltipContent>
+          </Tooltip>
         </div>
 
         {/* Nav */}
@@ -220,43 +366,52 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   const isTransactions = item.href === "/transactions";
 
                   return (
-                    <Link key={item.href} href={item.href}>
-                      <div
-                        className={cn(
-                          "group relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-                          isActive
-                            ? "bg-sidebar-accent text-sidebar-accent-foreground"
-                            : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-                        )}
-                        title={collapsed ? item.label : undefined}
-                      >
-                        {isActive && (
-                          <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" />
-                        )}
-                        <item.icon
-                          className={cn(
-                            "h-4 w-4 shrink-0",
-                            isActive ? "text-primary" : "text-muted-foreground/80",
-                          )}
-                        />
-                        {!collapsed && (
-                          <>
-                            <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                            {isInventory && lowStockCount > 0 && (
-                              <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold text-destructive">
-                                {lowStockCount}
-                              </span>
+                    <Tooltip key={item.href} open={collapsed ? undefined : false}>
+                      <TooltipTrigger asChild>
+                        <Link href={item.href}>
+                          <div
+                            className={cn(
+                              "group relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                              isActive
+                                ? "bg-sidebar-accent text-sidebar-accent-foreground"
+                                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                              collapsed && "justify-center px-0",
                             )}
-                            {isTransactions && pendingCount > 0 && (
-                              <span className="flex items-center gap-0.5 rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
-                                <Clock3 className="h-3 w-3" />
-                                {pendingCount}
-                              </span>
+                          >
+                            {isActive && (
+                              <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary" />
                             )}
-                          </>
-                        )}
-                      </div>
-                    </Link>
+                            <item.icon
+                              className={cn(
+                                "h-4 w-4 shrink-0",
+                                isActive ? "text-primary" : "text-muted-foreground/80",
+                              )}
+                            />
+                            {!collapsed && (
+                              <>
+                                <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                                {isInventory && lowStockCount > 0 && (
+                                  <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-destructive">
+                                    {lowStockCount}
+                                  </span>
+                                )}
+                                {isTransactions && pendingCount > 0 && (
+                                  <span className="flex items-center gap-0.5 rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-warning">
+                                    <Clock3 className="h-3 w-3" />
+                                    {pendingCount}
+                                  </span>
+                                )}
+                              </>
+                            )}
+                          </div>
+                        </Link>
+                      </TooltipTrigger>
+                      <TooltipContent side="right">
+                        {item.label}
+                        {isInventory && lowStockCount > 0 ? ` (${lowStockCount} low)` : ""}
+                        {isTransactions && pendingCount > 0 ? ` (${pendingCount} open)` : ""}
+                      </TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -266,25 +421,29 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Theme Picker */}
         <div className="relative shrink-0 px-2 pb-1">
-          <button
-            onClick={() => setThemePickerOpen((open) => !open)}
-            className={cn(
-              "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
-              "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
-              collapsed && "justify-center",
-            )}
-            title="Change theme"
-          >
-            <Palette className="h-4 w-4 shrink-0" />
-            {!collapsed && (
-              <span className="flex-1 text-left text-sm">
-                Theme:{" "}
-                <span className="font-semibold text-foreground">
-                  {currentTheme.label}
-                </span>
-              </span>
-            )}
-          </button>
+          <Tooltip open={collapsed ? undefined : false}>
+            <TooltipTrigger asChild>
+              <button
+                onClick={() => setThemePickerOpen((open) => !open)}
+                className={cn(
+                  "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors",
+                  "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+                  collapsed && "justify-center",
+                )}
+              >
+                <Palette className="h-4 w-4 shrink-0" />
+                {!collapsed && (
+                  <span className="flex-1 text-left text-sm">
+                    Theme:{" "}
+                    <span className="font-semibold text-foreground">
+                      {currentTheme.label}
+                    </span>
+                  </span>
+                )}
+              </button>
+            </TooltipTrigger>
+            <TooltipContent side="right">Theme: {currentTheme.label}</TooltipContent>
+          </Tooltip>
 
           {themePickerOpen && (
             <>
@@ -332,7 +491,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {/* User + Clock */}
+        {/* User + Sync + Clock */}
         <div className="shrink-0 border-t border-sidebar-border p-2">
           <div
             className={cn(
@@ -355,20 +514,45 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 </div>
               </div>
             )}
-            <Button
-              variant="ghost"
-              size="icon"
-              title="Logout"
-              onClick={logout}
-              className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            >
-              <LogOut className="h-4 w-4" />
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={logout}
+                  className="h-8 w-8 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                  aria-label="Logout"
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side={collapsed ? "right" : "top"}>Logout</TooltipContent>
+            </Tooltip>
           </div>
           {!collapsed && (
-            <div className="flex items-center justify-center gap-1.5 px-2 pb-1 pt-1 text-[11px] tabular-nums text-muted-foreground">
-              <Clock className="h-3 w-3 shrink-0" />
-              <span>{timeString}</span>
+            <div className="mt-1 flex items-center justify-between gap-2 px-1.5 pb-0.5 text-[11px] text-muted-foreground">
+              {syncStatus?.configured ? (
+                <button
+                  type="button"
+                  onClick={handleManualSync}
+                  disabled={syncing}
+                  title={syncStatus.lastError || syncStatus.authError || "Click to sync now"}
+                  className="inline-flex min-w-0 items-center gap-1.5 truncate rounded px-1 py-0.5 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground disabled:opacity-60"
+                >
+                  <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", syncDotClass)} />
+                  <span className="truncate">{syncLabel}</span>
+                  {syncing && <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin" />}
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground/80">
+                  <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", syncDotClass)} />
+                  {syncLabel}
+                </span>
+              )}
+              <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+                <Clock className="h-3 w-3 shrink-0" />
+                {timeString}
+              </span>
             </div>
           )}
         </div>
@@ -402,6 +586,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               {shopProfile.name}
             </span>
           </div>
+          {syncStatus?.configured && (!syncStatus.online || totalQueued > 0) && (
+            <button
+              type="button"
+              onClick={handleManualSync}
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium text-muted-foreground"
+              title={syncLabel}
+            >
+              {!syncStatus.online ? <WifiOff className="h-3 w-3 text-warning" /> : <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} />}
+              <span>{!syncStatus.online ? "Offline" : `${totalQueued} pending`}</span>
+            </button>
+          )}
         </div>
 
         <div
@@ -413,6 +608,30 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="mx-auto h-full w-full max-w-[1500px]">{children}</div>
         </div>
       </main>
+
+      <CommandDialog open={commandOpen} onOpenChange={setCommandOpen}>
+        <CommandInput placeholder="Jump to page..." />
+        <CommandList>
+          <CommandEmpty>No matching page.</CommandEmpty>
+          {visibleGroups.map((group) => (
+            <CommandGroup key={group.label} heading={group.label}>
+              {group.items.map((item) => (
+                <CommandItem
+                  key={item.href}
+                  value={`${item.label} ${group.label}`}
+                  onSelect={() => {
+                    setCommandOpen(false);
+                    setLocation(item.href);
+                  }}
+                >
+                  <item.icon className="mr-2 h-4 w-4 text-muted-foreground" />
+                  <span>{item.label}</span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ))}
+        </CommandList>
+      </CommandDialog>
     </div>
   );
 }

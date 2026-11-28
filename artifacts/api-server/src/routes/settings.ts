@@ -7,10 +7,10 @@ const router: IRouter = Router();
 const SETTINGS_ID = 1;
 
 const DEFAULT_SETTINGS = {
-  storeName: "JEGZ Mobile Repair",
+  storeName: "FixMo PH",
   storeAddress: "",
   contactNumber: "",
-  receiptFooter: "Thank you for trusting JEGZ Mobile Repair!",
+  receiptFooter: "Thank you for trusting FixMo PH!",
   warrantyNote: "Warranty does not cover physical or liquid damage.",
   lowStockThreshold: 5,
   allowNegativeStock: false,

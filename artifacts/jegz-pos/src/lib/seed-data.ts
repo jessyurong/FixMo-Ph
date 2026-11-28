@@ -14,6 +14,7 @@ import {
   ensureJobNumbers,
   normalizeLowStockDefaults,
   normalizeServiceCatalog,
+  normalizeShopProfileDefaults,
 } from './offline-data-services';
 
 const SEED_FLAG = 'db_seeded_v1';
@@ -237,6 +238,13 @@ export async function seedDatabaseIfNeeded() {
     await normalizeServiceCatalog();
   } catch (error) {
     console.error('Error normalizing service catalog:', error);
+  }
+
+  // Upgrade leftover legacy "JEGZ" shop settings to FixMo PH (idempotent).
+  try {
+    await normalizeShopProfileDefaults();
+  } catch (error) {
+    console.error('Error normalizing shop profile defaults:', error);
   }
 }
 

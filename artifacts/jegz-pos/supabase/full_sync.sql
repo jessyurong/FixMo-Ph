@@ -23,6 +23,7 @@ $$;
 create table if not exists public.products (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   name text not null default '',
   category text not null default '',
   price numeric not null default 0,
@@ -43,6 +44,7 @@ create table if not exists public.products (
 create table if not exists public.services (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   name text not null default '',
   type text not null default '',
   price numeric not null default 0,
@@ -64,9 +66,23 @@ create table if not exists public.services (
 alter table public.products add column if not exists image text;
 alter table public.services add column if not exists image text;
 
+-- ─── Migration: per-user workspaces ─────────────────────────────────────────
+-- Existing rows have NULL owner, which the app treats as admin-owned.
+alter table public.products add column if not exists owner_sync_id text;
+alter table public.services add column if not exists owner_sync_id text;
+alter table public.technicians add column if not exists owner_sync_id text;
+alter table public.transactions add column if not exists owner_sync_id text;
+alter table public.transaction_items add column if not exists owner_sync_id text;
+alter table public.pre_orders add column if not exists owner_sync_id text;
+alter table public.cash_drawer_entries add column if not exists owner_sync_id text;
+alter table public.gcash_drawer_entries add column if not exists owner_sync_id text;
+alter table public.defective_items add column if not exists owner_sync_id text;
+alter table public.backjobs add column if not exists owner_sync_id text;
+
 create table if not exists public.technicians (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   name text not null default '',
   email text,
   phone text,
@@ -84,6 +100,7 @@ create table if not exists public.technicians (
 create table if not exists public.transactions (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   customer_name text,
   customer_phone text,
   phone_brand text,
@@ -119,6 +136,7 @@ create table if not exists public.transactions (
 create table if not exists public.transaction_items (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   transaction_sync_id uuid,
   ref_sync_id uuid,
   type text not null default 'service',
@@ -144,6 +162,7 @@ create table if not exists public.transaction_items (
 create table if not exists public.pre_orders (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   pre_order_number text,
   customer_name text,
   customer_phone text,
@@ -167,6 +186,7 @@ create table if not exists public.pre_orders (
 create table if not exists public.cash_drawer_entries (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   type text not null default 'adjustment',
   amount numeric not null default 0,
   note text,
@@ -180,6 +200,7 @@ create table if not exists public.cash_drawer_entries (
 create table if not exists public.gcash_drawer_entries (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   type text not null default 'adjustment',
   amount numeric not null default 0,
   note text,
@@ -194,6 +215,7 @@ create table if not exists public.gcash_drawer_entries (
 create table if not exists public.defective_items (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   product_sync_id uuid,
   product_name text,
   reason text not null default '',
@@ -209,6 +231,7 @@ create table if not exists public.defective_items (
 create table if not exists public.backjobs (
   sync_id uuid primary key,
   shop_id text not null default 'fixmo-ph',
+  owner_sync_id text,
   customer text not null default '',
   phone text,
   unit text,
@@ -270,6 +293,18 @@ create table if not exists public.activity_logs (
 );
 
 -- ─── Indexes for incremental pulls ──────────────────────────────────────────
+-- Workspace ownership indexes (app-level isolation; not RLS).
+create index if not exists products_owner_sync_idx on public.products (shop_id, owner_sync_id);
+create index if not exists services_owner_sync_idx on public.services (shop_id, owner_sync_id);
+create index if not exists technicians_owner_sync_idx on public.technicians (shop_id, owner_sync_id);
+create index if not exists transactions_owner_sync_idx on public.transactions (shop_id, owner_sync_id);
+create index if not exists transaction_items_owner_sync_idx on public.transaction_items (shop_id, owner_sync_id);
+create index if not exists pre_orders_owner_sync_idx on public.pre_orders (shop_id, owner_sync_id);
+create index if not exists cash_drawer_entries_owner_sync_idx on public.cash_drawer_entries (shop_id, owner_sync_id);
+create index if not exists gcash_drawer_entries_owner_sync_idx on public.gcash_drawer_entries (shop_id, owner_sync_id);
+create index if not exists defective_items_owner_sync_idx on public.defective_items (shop_id, owner_sync_id);
+create index if not exists backjobs_owner_sync_idx on public.backjobs (shop_id, owner_sync_id);
+
 create index if not exists products_sync_pull_idx on public.products (shop_id, server_updated_at);
 create index if not exists services_sync_pull_idx on public.services (shop_id, server_updated_at);
 create index if not exists technicians_sync_pull_idx on public.technicians (shop_id, server_updated_at);

@@ -10,7 +10,7 @@ import {
 } from "@/lib/offline-api";
 import { formatCurrency, cn, rankFirst } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/page";
+import { PageHeader, SearchInput, TableSkeletonRows, EmptyState, ConfirmDialog } from "@/components/page";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Edit, Trash2, Search, Wrench, Power, PowerOff, ImagePlus, X } from "lucide-react";
+import { Plus, Edit, Trash2, Wrench, Power, PowerOff, ImagePlus, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
@@ -58,6 +58,7 @@ export default function ServicesPage() {
   const deleteService = useDeleteService();
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [imageUploading, setImageUploading] = useState(false);
   const [formData, setFormData] = useState<ServiceForm>(EMPTY_FORM);
@@ -191,12 +192,17 @@ export default function ServicesPage() {
       });
       return;
     }
-    if (!window.confirm(`Are you sure you want to delete "${service.name}"?`)) return;
+    setDeleteTarget({ id: service.id, name: service.name });
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
     deleteService.mutate(
-      { id: service.id },
+      { id: deleteTarget.id },
       {
         onSuccess: () => {
           queryClient.invalidateQueries({ queryKey: getListServicesQueryKey() });
+          setDeleteTarget(null);
           toast({ title: "Service deleted" });
         },
       },
@@ -229,15 +235,11 @@ export default function ServicesPage() {
             </span>
           </div>
           <div className="grid gap-2 sm:grid-cols-3">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search services..."
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              value={search}
+              onValueChange={setSearch}
+              placeholder="Search services..."
+            />
             <Select value={categoryFilter} onValueChange={setCategoryFilter}>
               <SelectTrigger className="w-full">
                 <SelectValue placeholder="All categories" />
@@ -277,9 +279,18 @@ export default function ServicesPage() {
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">Loading...</TableCell></TableRow>
+                  <TableSkeletonRows columns={7} rows={6} />
                 ) : filtered.length === 0 ? (
-                  <TableRow><TableCell colSpan={7} className="py-10 text-center text-muted-foreground">No services match your filters</TableCell></TableRow>
+                  <TableRow>
+                    <TableCell colSpan={7} className="p-0">
+                      <EmptyState
+                        icon={Wrench}
+                        title="No services match your filters"
+                        description="Try clearing your search or changing the category/status filter."
+                        action={search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button> : undefined}
+                      />
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   filtered.map((service) => {
                     const active = service.active !== false;
@@ -294,9 +305,9 @@ export default function ServicesPage() {
                           </div>
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">{service.category || "—"}</TableCell>
-                        <TableCell className="text-right font-semibold text-foreground">{formatCurrency(service.price || 0)}</TableCell>
-                        <TableCell className="text-right text-muted-foreground">{cost > 0 ? formatCurrency(cost) : "—"}</TableCell>
-                        <TableCell className="text-right text-success">{formatCurrency(profit)}</TableCell>
+                        <TableCell className="text-right font-semibold tabular-nums text-foreground">{formatCurrency(service.price || 0)}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{cost > 0 ? formatCurrency(cost) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums text-success">{formatCurrency(profit)}</TableCell>
                         <TableCell>
                           <Badge variant={active ? "success" : "secondary"} className="gap-1">
                             {active ? <Power className="h-3 w-3" /> : <PowerOff className="h-3 w-3" />}
@@ -414,6 +425,17 @@ export default function ServicesPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => { if (!open) setDeleteTarget(null); }}
+        variant="destructive"
+        loading={deleteService.isPending}
+        title={`Delete "${deleteTarget?.name || "service"}"?`}
+        description="This permanently removes the service from your catalog."
+        confirmLabel="Delete"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }
