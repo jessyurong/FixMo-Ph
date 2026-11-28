@@ -257,7 +257,7 @@ export default function UsersPage() {
                     {u.role === "admin"
                       ? <span className="text-sm text-muted-foreground">Full access</span>
                       : u.permissions.length === 0
-                        ? <span className="text-sm text-destructive/80">No access assigned</span>
+                        ? <span className="text-sm text-destructive">No access assigned</span>
                         : <div className="flex flex-wrap gap-1">
                             {u.permissions.map(p => (
                               <Badge key={p} variant="outline" className="text-xs">{PERMISSION_LABELS[p as Permission] || p}</Badge>

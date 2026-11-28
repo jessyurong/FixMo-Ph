@@ -339,7 +339,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 {!collapsed && (
                   <>
                     <span className="flex-1 text-left">Quick jump...</span>
-                    <kbd className="rounded border border-border/80 bg-background/60 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                    <kbd className="rounded border border-border/80 bg-background/60 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                       Ctrl K
                     </kbd>
                   </>
@@ -355,7 +355,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {visibleGroups.map((group) => (
             <div key={group.label}>
               {!collapsed && (
-                <p className="mb-1 px-2.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/70">
+                <p className="mb-1 px-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   {group.label}
                 </p>
               )}
@@ -384,19 +384,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             <item.icon
                               className={cn(
                                 "h-4 w-4 shrink-0",
-                                isActive ? "text-primary" : "text-muted-foreground/80",
+                                isActive ? "text-primary" : "text-muted-foreground",
                               )}
                             />
                             {!collapsed && (
                               <>
                                 <span className="min-w-0 flex-1 truncate">{item.label}</span>
                                 {isInventory && lowStockCount > 0 && (
-                                  <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-destructive">
+                                  <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-destructive">
                                     {lowStockCount}
                                   </span>
                                 )}
                                 {isTransactions && pendingCount > 0 && (
-                                  <span className="flex items-center gap-0.5 rounded-full bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-warning">
+                                  <span className="flex items-center gap-0.5 rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-warning">
                                     <Clock3 className="h-3 w-3" />
                                     {pendingCount}
                                   </span>
@@ -458,7 +458,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   collapsed ? "bottom-0 left-14" : "bottom-full left-2 mb-2",
                 )}
               >
-                <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="px-2 pb-1 pt-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Appearance
                 </p>
                 <div className="space-y-0.5">
@@ -508,7 +508,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <p className="truncate text-sm font-medium leading-tight">
                     {user.username}
                   </p>
-                  <p className="truncate text-[11px] capitalize leading-tight text-muted-foreground">
+                  <p className="truncate text-xs capitalize leading-tight text-muted-foreground">
                     {user.role}
                   </p>
                 </div>
@@ -530,7 +530,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </Tooltip>
           </div>
           {!collapsed && (
-            <div className="mt-1 flex items-center justify-between gap-2 px-1.5 pb-0.5 text-[11px] text-muted-foreground">
+            <div className="mt-1 flex items-center justify-between gap-2 px-1.5 pb-0.5 text-xs text-muted-foreground">
               {syncStatus?.configured ? (
                 <button
                   type="button"
@@ -544,7 +544,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   {syncing && <RefreshCw className="h-2.5 w-2.5 shrink-0 animate-spin" />}
                 </button>
               ) : (
-                <span className="inline-flex items-center gap-1.5 text-muted-foreground/80">
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", syncDotClass)} />
                   {syncLabel}
                 </span>
@@ -590,7 +590,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleManualSync}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-1 text-[11px] font-medium text-muted-foreground"
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-1 text-xs font-medium text-muted-foreground"
               title={syncLabel}
             >
               {!syncStatus.online ? <WifiOff className="h-3 w-3 text-warning" /> : <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} />}

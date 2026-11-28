@@ -1,6 +1,8 @@
 import { forwardRef, type InputHTMLAttributes, type ReactNode } from "react";
-import { Search, X, type LucideIcon } from "lucide-react";
+import { Layers3, Search, X, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/lib/auth-context";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TableCell, TableRow } from "@/components/ui/table";
@@ -31,6 +33,13 @@ export function PageHeader({
   actions?: ReactNode;
   className?: string;
 }) {
+  const { user } = useAuth();
+  const scopeLabel = user
+    ? user.role === "admin"
+      ? "All records"
+      : "Own records only"
+    : null;
+
   return (
     <div
       className={cn(
@@ -48,6 +57,20 @@ export function PageHeader({
         <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           {title}
         </h1>
+        {scopeLabel && (
+          <Badge
+            variant="secondary"
+            className="mt-2 h-6 gap-1.5 px-2 font-medium"
+            title={
+              user?.role === "admin"
+                ? "Admin can view all workspace records"
+                : "Staff can view only their own records"
+            }
+          >
+            <Layers3 className="h-3 w-3" aria-hidden="true" />
+            {scopeLabel}
+          </Badge>
+        )}
         {description && (
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
             {description}
@@ -133,7 +156,7 @@ export function Stat({
         <p className="truncate text-xs font-medium text-muted-foreground">
           {label}
         </p>
-        {Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground/70" />}
+        {Icon && <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />}
       </div>
       <p
         className={cn(

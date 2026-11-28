@@ -245,15 +245,15 @@ export default function ReportsPage() {
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Sales</p>
+                    <p className="text-xs text-muted-foreground">Sales</p>
                     <p className="text-sm font-semibold tabular-nums text-foreground">{formatCurrency(tech.sales)}</p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Profit</p>
+                    <p className="text-xs text-muted-foreground">Profit</p>
                     <p className="text-sm font-semibold tabular-nums text-success">{formatCurrency(tech.profit)}</p>
                   </div>
                 </div>
-                <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
+                <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                   <span className="rounded-md bg-warning/10 px-1.5 py-0.5 text-warning">Cash {tech.cashJobs}</span>
                   <span className="rounded-md bg-info/10 px-1.5 py-0.5 text-info">GCash {tech.gcashJobs}</span>
                 </div>
@@ -270,8 +270,8 @@ export default function ReportsPage() {
                 <ResponsiveContainer width="100%" height={200}>
                   <BarChart data={techReport} margin={{ top: 4, right: 8, left: -10, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke={SLATE} vertical={false} />
-                    <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fill: MUTED, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
+                    <XAxis dataKey="name" tick={{ fill: MUTED, fontSize: 12 }} axisLine={false} tickLine={false} />
+                    <YAxis tick={{ fill: MUTED, fontSize: 12 }} axisLine={false} tickLine={false} allowDecimals={false} />
                     <Tooltip
                       cursor={{ fill: SLATE, opacity: 0.35 }}
                       content={({ active, payload, label }) => {

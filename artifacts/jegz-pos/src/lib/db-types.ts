@@ -282,7 +282,7 @@ export interface Transaction {
   amountPaid?: number;
   remainingBalance?: number;
   paymentStatus?: JobPaymentStatus;
-  /** Unique readable job number, e.g. JEGZ-2026-000001. */
+  /** Unique readable job number, e.g. FIXMO-PH-2026-000001. */
   jobNumber?: string;
   notes?: string;
   /** Repair notes. */

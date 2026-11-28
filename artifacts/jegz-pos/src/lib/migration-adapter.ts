@@ -864,7 +864,7 @@ export async function migrateLegacyBackup(legacy: LegacyBackup): Promise<Restore
   }
 
   // ── 6. Job-number backfill using the existing Offline POS mechanism. ──
-  // ensureJobNumbers() assigns JEGZ-YYYY-NNNNNN to every transaction missing a
+  // ensureJobNumbers() assigns FIXMO-PH-YYYY-NNNNNN to every transaction missing a
   // jobNumber (all newly imported historical rows), without touching createdAt.
   // It internally raises the per-year counter to avoid collisions.
   try {

@@ -14,6 +14,7 @@
  */
 
 import { localDb } from './local-db';
+import { formatJobNumber, jobNumberSequence } from './job-number';
 import {
   assertVisibleRecord,
   getDataScopeOwnerSyncId,
@@ -254,13 +255,13 @@ export function getJobProfit(items: TransactionItem[], total?: number): number {
 
 // ─── Job number generator ───────────────────────────────────────────────────
 /**
- * Generate a unique human-readable job number: JEGZ-YYYY-NNNNNN.
+ * Generate a unique human-readable job number: FIXMO-PH-YYYY-NNNNNN.
  * Uniqueness is guaranteed by a per-year global counter stored in `meta`
  * (e.g. `jobSeqGlobal_2026`). The counter is persisted in the same database
- * as the transactions, seeded on first use from the highest existing JEGZ
- * number for that year, and only ever increases. This keeps numbers stable
- * across refreshes/restarts, survives backup/restore (meta is part of the
- * backup), and means deleted numbers are never re-used.
+ * as the transactions, seeded on first use from the highest existing FixMo PH
+ * or legacy JEGZ number for that year, and only ever increases. This keeps
+ * numbers stable across refreshes/restarts, survives backup/restore (meta is
+ * part of the backup), and means deleted numbers are never re-used.
  */
 export async function generateJobNumber(): Promise<string> {
   const year = String(new Date().getFullYear());
@@ -270,21 +271,17 @@ export async function generateJobNumber(): Promise<string> {
     let seq =
       typeof meta?.value === 'number' && Number.isFinite(meta.value) ? meta.value : 0;
     if (!meta) {
-      const prefix = `JEGZ-${year}-`;
       const existing = await localDb.transactions.toArray();
       let max = 0;
       for (const tx of existing) {
-        const jn = String(tx.jobNumber || '');
-        if (jn.startsWith(prefix)) {
-          const n = parseInt(jn.slice(prefix.length), 10);
-          if (Number.isFinite(n) && n > max) max = n;
-        }
+        const existingSeq = jobNumberSequence(tx.jobNumber, year);
+        if (existingSeq > max) max = existingSeq;
       }
       seq = max;
     }
     seq += 1;
     await localDb.meta.put({ key: counterKey, value: seq, updatedAt: nowISO() } as any);
-    return `JEGZ-${year}-${String(seq).padStart(6, '0')}`;
+    return formatJobNumber(year, seq);
   });
 }
 

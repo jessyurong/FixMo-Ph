@@ -171,12 +171,12 @@ export default function CustomersPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle className="text-base">{selected.name}</CardTitle>
                 {selected.phone && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                     <Smartphone className="h-3 w-3" />{selected.phone}
                   </span>
                 )}
                 {devicesOf(selected).map((d) => (
-                  <span key={d} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                  <span key={d} className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                     <Wrench className="h-3 w-3" />{d}
                   </span>
                 ))}
@@ -192,7 +192,7 @@ export default function CustomersPage() {
             <ScrollArea className="h-full">
               {!selected ? (
                 <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                  <Users className="mb-3 h-8 w-8 text-muted-foreground/60" />
+                  <Users className="mb-3 h-8 w-8 text-muted-foreground" />
                   <p className="text-sm font-medium">No customer selected</p>
                   <p className="mt-1 text-sm text-muted-foreground">
                     Pick a customer from the list to see their repair history.
@@ -210,7 +210,7 @@ export default function CustomersPage() {
                     <div key={tx.id} className="px-4 py-3.5 transition-colors hover:bg-muted/25">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {tx.jobNumber && (
-                          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">
+                          <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                             {tx.jobNumber}
                           </span>
                         )}
@@ -264,7 +264,7 @@ export default function CustomersPage() {
           {detailsTx && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                {detailsTx.jobNumber && <span className="font-mono text-primary font-bold">{detailsTx.jobNumber}</span>}
+                {detailsTx.jobNumber && <span className="font-mono text-primary font-semibold">{detailsTx.jobNumber}</span>}
                 <JobStatusBadge status={detailsTx.status} />
                 <PaymentStatusBadge status={detailsTx.paymentStatus} method={detailsTx.paymentMethod} />
               </div>

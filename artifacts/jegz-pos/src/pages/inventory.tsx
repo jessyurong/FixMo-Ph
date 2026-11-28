@@ -134,9 +134,9 @@ export default function InventoryPage() {
   };
 
   const deviceTypeBadge = (dt: string) => {
-    if (dt === "android") return <Badge variant="success" className="text-[10px]">Android</Badge>;
-    if (dt === "iphone") return <Badge variant="secondary" className="text-[10px]">iPhone</Badge>;
-    return <Badge variant="outline" className="text-[10px]">Both</Badge>;
+    if (dt === "android") return <Badge variant="success" className="text-xs">Android</Badge>;
+    if (dt === "iphone") return <Badge variant="secondary" className="text-xs">iPhone</Badge>;
+    return <Badge variant="outline" className="text-xs">Both</Badge>;
   };
 
   return (
@@ -225,7 +225,7 @@ export default function InventoryPage() {
                             {outOfStock ? "0 · OUT" : lowStock ? `${available} · LOW` : available}
                           </Badge>
                           {reserved > 0 && (
-                            <span className="text-[10px] text-muted-foreground">({reserved} res.)</span>
+                            <span className="text-xs text-muted-foreground">({reserved} res.)</span>
                           )}
                         </div>
                       </TableCell>

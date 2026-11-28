@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { useLocation } from "wouter";
 import {
   useGetDashboard,
   DEFAULT_REORDER_POINT,
 } from "@/lib/offline-api";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Card,
@@ -27,14 +28,21 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/components/ui/tabs";
-import { PageHeader, StatGroup, Stat } from "@/components/page";
+import { EmptyState, PageHeader, StatGroup, Stat } from "@/components/page";
 import {
   AlertTriangle,
+  ArrowUpRight,
+  BarChart3,
   Banknote,
+  CheckCircle2,
   Clock,
+  LayoutDashboard,
+  Package,
+  Receipt,
   TrendingUp,
   Wallet,
-  CheckCircle2,
+  Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import {
   AreaChart,
@@ -64,6 +72,114 @@ const MUTED = "hsl(var(--muted-foreground))";
 
 const PIE_COLORS = [AMBER, BLUE];
 
+const AXIS_TICK = { fill: MUTED, fontSize: 12 };
+const COMPACT_TICK = { fill: MUTED, fontSize: 12 };
+const TH_CLASS =
+  "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
+const EYEBROW_CLASS = TH_CLASS;
+
+const metricTones = {
+  default: "text-foreground",
+  primary: "text-primary",
+  success: "text-success",
+  warning: "text-warning",
+  danger: "text-destructive",
+  info: "text-info",
+} as const;
+
+function CardSectionHeader({
+  eyebrow,
+  title,
+  description,
+  action,
+}: {
+  eyebrow?: string;
+  title: ReactNode;
+  description?: string;
+  action?: ReactNode;
+}) {
+  return (
+    <CardHeader className="flex flex-col gap-3 border-b border-border/60 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 space-y-1">
+        {eyebrow && (
+          <p className={EYEBROW_CLASS}>{eyebrow}</p>
+        )}
+        <CardTitle className="text-sm font-semibold tracking-tight">
+          {title}
+        </CardTitle>
+        {description && (
+          <p className="text-xs text-muted-foreground">{description}</p>
+        )}
+      </div>
+      {action && (
+        <div className="flex shrink-0 items-center gap-2">{action}</div>
+      )}
+    </CardHeader>
+  );
+}
+
+function MiniMetric({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  tone = "default",
+  onClick,
+}: {
+  label: string;
+  value: ReactNode;
+  hint: string;
+  icon?: ComponentType<{ className?: string }>;
+  tone?: keyof typeof metricTones;
+  onClick?: () => void;
+}) {
+  const Tag = onClick ? "button" : "div";
+
+  return (
+    <Tag
+      {...(onClick ? { type: "button" as const, onClick } : {})}
+      className={cn(
+        "flex min-w-0 flex-col gap-1 px-4 py-3.5 text-left",
+        onClick &&
+          "transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
+      )}
+    >
+      <div className={cn(EYEBROW_CLASS, "flex min-w-0 items-center gap-1.5")}>
+        {Icon && <Icon className="h-3.5 w-3.5 shrink-0" />}
+        <span className="truncate">{label}</span>
+      </div>
+      <div
+        className={cn(
+          "truncate text-lg font-semibold tracking-tight tabular-nums",
+          metricTones[tone],
+        )}
+      >
+        {value}
+      </div>
+      <div className="truncate text-xs text-muted-foreground">{hint}</div>
+    </Tag>
+  );
+}
+
+function ChartEmpty({
+  icon: Icon,
+  title,
+  description,
+}: {
+  icon: LucideIcon;
+  title: string;
+  description: string;
+}) {
+  return (
+    <EmptyState
+      icon={Icon}
+      title={title}
+      description={description}
+      className="py-10"
+    />
+  );
+}
+
 function ChartTooltip({
   active,
   payload,
@@ -82,7 +198,7 @@ function ChartTooltip({
   if (!active || !payload?.length) return null;
 
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg">
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs text-popover-foreground">
       {label && (
         <p className="mb-1 font-semibold text-foreground">
           {label}
@@ -90,7 +206,7 @@ function ChartTooltip({
       )}
 
       {payload.map((p, i) => (
-        <p key={i} style={{ color: p.color }}>
+        <p key={i} className="tabular-nums" style={{ color: p.color }}>
           {p.name}: {currency ? formatCurrency(p.value) : p.value}
         </p>
       ))}
@@ -198,7 +314,7 @@ function TradingTooltip({
   const up = change >= 0;
 
   return (
-    <div className="rounded-lg border border-border bg-popover px-3 py-2 font-mono text-[11px] leading-5 text-popover-foreground shadow-xl">
+    <div className="rounded-lg border border-border bg-popover px-3 py-2 font-mono text-xs leading-5 tabular-nums text-popover-foreground">
       <p className="mb-1 text-muted-foreground">{label}</p>
       <p>O {formatCurrency(row.open)}</p>
       <p>H {formatCurrency(row.high)}</p>
@@ -283,9 +399,10 @@ export default function Dashboard() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-2">
+            <Skeleton className="h-3 w-28 bg-muted/60" />
             <Skeleton className="h-7 w-40 bg-muted/80" />
             <Skeleton className="h-4 w-64 bg-muted/60" />
           </div>
@@ -300,6 +417,7 @@ export default function Dashboard() {
             </div>
           ))}
         </div>
+        <Skeleton className="h-28 w-full rounded-xl bg-muted/70" />
         <Skeleton className="h-[300px] w-full rounded-xl bg-muted/70" />
       </div>
     );
@@ -307,9 +425,13 @@ export default function Dashboard() {
 
   if (!dashboard) {
     return (
-      <div className="p-8 text-destructive">
-        Failed to load dashboard data
-      </div>
+      <Card>
+        <EmptyState
+          icon={AlertTriangle}
+          title="Dashboard unavailable"
+          description="Could not load the workspace summary."
+        />
+      </Card>
     );
   }
 
@@ -332,10 +454,12 @@ export default function Dashboard() {
         : "7-Day Trend";
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
+        eyebrow="Workspace overview"
+        icon={LayoutDashboard}
         title="Dashboard"
-        description="Sales, repairs, and cash flow at a glance."
+        description="Cash flow, repair queue, and stock signals for the selected period."
         actions={
           <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
             <TabsList>
@@ -353,7 +477,7 @@ export default function Dashboard() {
         <Stat
           label={`${dashboard.periodLabel} Sales`}
           value={formatCurrency(dashboard.periodSales)}
-          hint={`${dashboard.periodTransactions} job${dashboard.periodTransactions !== 1 ? "s" : ""}`}
+          hint={`${dashboard.periodTransactions} job${dashboard.periodTransactions !== 1 ? "s" : ""} booked`}
           icon={Banknote}
           tone="accent"
         />
@@ -369,94 +493,123 @@ export default function Dashboard() {
           tone="success"
         />
         <Stat
-          label="Open Jobs"
+          label="Jobs in Queue"
           value={dashboard.openJobs}
-          hint="pending / in repair queue"
+          hint="pending / in repair"
           icon={Clock}
           tone="warning"
           onClick={() => setLocation("/transactions")}
         />
         <Stat
-          label="Outstanding Balance"
+          label="To Collect"
           value={formatCurrency(dashboard.outstandingTotal)}
-          hint="still to collect on open jobs"
+          hint="on open jobs"
           icon={Wallet}
           tone="danger"
           onClick={() => setLocation("/transactions")}
         />
       </StatGroup>
 
-      {/* SECONDARY KPIS */}
-      <StatGroup columns={4}>
-        <Stat
-          label="Payment Split"
-          value={
-            dashboard.cashCount + dashboard.gcashCount > 0
-              ? `${dashboard.cashCount} / ${dashboard.gcashCount}`
-              : "—"
-          }
-          hint="cash / GCash transactions"
-          icon={Wallet}
+      {/* COUNTER SNAPSHOT */}
+      <Card>
+        <CardSectionHeader
+          eyebrow="Counter snapshot"
+          title="Money and queue"
+          description="What still needs attention outside the headline totals."
         />
-        <Stat
-          label="Deposits Held"
-          value={formatCurrency(dashboard.depositTotal)}
-          hint="partial payments on open jobs"
-          icon={Banknote}
-          tone="info"
-          onClick={() => setLocation("/transactions")}
-        />
-        <Stat
-          label="Pre-Order Sales"
-          value={formatCurrency(dashboard.preOrderSales)}
-          hint={`${dashboard.preOrderCount} pre-order job${dashboard.preOrderCount !== 1 ? "s" : ""}`}
-          icon={CheckCircle2}
-          tone="info"
-          onClick={() => setLocation("/pre-orders")}
-        />
-        <Stat
-          label="Reorder Alerts"
-          value={dashboard.lowStockCount}
-          hint={dashboard.lowStockCount === 0 ? "All stock levels OK" : "items need restocking"}
-          icon={AlertTriangle}
-          tone={dashboard.lowStockCount > 0 ? "danger" : "muted"}
-          onClick={() => setLocation("/inventory")}
-        />
-      </StatGroup>
+        <CardContent className="p-0">
+          {dashboard.pendingCount > 0 && (
+            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-warning/5 px-4 py-2.5">
+              <Clock className="h-4 w-4 shrink-0 text-warning" />
+              <p className="text-sm text-foreground">
+                <span className="font-semibold tabular-nums">
+                  {dashboard.pendingCount}
+                </span>{" "}
+                active job{dashboard.pendingCount !== 1 ? "s" : ""} in queue
+                <span className="text-muted-foreground">
+                  {" "}
+                  · pending + in repair
+                </span>
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="ml-auto h-7 gap-1 text-xs"
+                onClick={() => setLocation("/transactions")}
+              >
+                Open queue
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
 
-      {/* PENDING JOBS */}
-      {dashboard.pendingCount > 0 && (
-        <div className="flex items-center gap-2.5 rounded-lg border border-warning/25 bg-warning/10 px-3.5 py-2.5 text-sm">
-          <Clock className="h-4 w-4 shrink-0 text-warning" />
-          <span className="text-foreground">
-            <strong className="font-semibold">{dashboard.pendingCount}</strong>{" "}
-            active job{dashboard.pendingCount !== 1 ? "s" : ""} in queue
-            <span className="text-muted-foreground"> (pending + in repair)</span>
-          </span>
-        </div>
-      )}
+          <div className="grid divide-y divide-border/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+            <MiniMetric
+              label="Payment mix"
+              value={
+                dashboard.cashCount + dashboard.gcashCount > 0
+                  ? `${dashboard.cashCount} / ${dashboard.gcashCount}`
+                  : "—"
+              }
+              hint="cash / GCash jobs"
+              icon={Wallet}
+            />
+            <MiniMetric
+              label="Deposits held"
+              value={formatCurrency(dashboard.depositTotal)}
+              hint="partial payments on open jobs"
+              icon={Banknote}
+              tone="info"
+              onClick={() => setLocation("/transactions")}
+            />
+            <MiniMetric
+              label="Pre-order sales"
+              value={formatCurrency(dashboard.preOrderSales)}
+              hint={`${dashboard.preOrderCount} pre-order job${dashboard.preOrderCount !== 1 ? "s" : ""}`}
+              icon={Package}
+              tone="info"
+              onClick={() => setLocation("/pre-orders")}
+            />
+            <MiniMetric
+              label="Reorder alerts"
+              value={dashboard.lowStockCount}
+              hint={
+                dashboard.lowStockCount === 0
+                  ? "All stock levels OK"
+                  : "items need restocking"
+              }
+              icon={AlertTriangle}
+              tone={dashboard.lowStockCount > 0 ? "danger" : "success"}
+              onClick={() => setLocation("/inventory")}
+            />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* SALES TREND */}
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-4">
-          <div>
-            <CardTitle className="text-base">{trendLabel}</CardTitle>
-            <p className="text-xs text-muted-foreground">Sales and profit over the selected period</p>
-          </div>
-          <Tabs
-            value={trendView}
-            onValueChange={(value) => setTrendView(value as "original" | "trading")}
-          >
-            <TabsList>
-              <TabsTrigger value="original">Chart</TabsTrigger>
-              <TabsTrigger value="trading">Candles</TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </CardHeader>
+        <CardSectionHeader
+          eyebrow="Performance"
+          title={trendLabel}
+          description="Sales and profit across the selected period"
+          action={
+            <Tabs
+              value={trendView}
+              onValueChange={(value) =>
+                setTrendView(value as "original" | "trading")
+              }
+            >
+              <TabsList>
+                <TabsTrigger value="original">Chart</TabsTrigger>
+                <TabsTrigger value="trading">Candles</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          }
+        />
 
         <CardContent>
           {trendView === "trading" ? (
-            <div className="rounded-lg border border-border/60 bg-muted/20 px-2 py-3">
+            <div className="rounded-lg bg-muted/10 px-2 py-3">
               <ResponsiveContainer width="100%" height={260}>
                 <ComposedChart
                   data={toCandles(dashboard.salesTrend)}
@@ -465,13 +618,13 @@ export default function Dashboard() {
                   <CartesianGrid stroke={SLATE} vertical={false} />
                   <XAxis
                     dataKey="date"
-                    tick={{ fill: MUTED, fontSize: 11 }}
+                    tick={AXIS_TICK}
                     axisLine={{ stroke: SLATE }}
                     tickLine={false}
                   />
                   <YAxis
                     domain={candleDomain(toCandles(dashboard.salesTrend))}
-                    tick={{ fill: MUTED, fontSize: 11 }}
+                    tick={AXIS_TICK}
                     axisLine={false}
                     tickLine={false}
                     width={52}
@@ -510,139 +663,57 @@ export default function Dashboard() {
               </ResponsiveContainer>
             </div>
           ) : (
-          <ResponsiveContainer
-            width="100%"
-            height={240}
-          >
+          <ResponsiveContainer width="100%" height={260}>
             <AreaChart
               data={dashboard.salesTrend}
-              margin={{
-                top: 5,
-                right: 10,
-                left: 10,
-                bottom: 0,
-              }}
+              margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
             >
-              <defs>
-                <linearGradient
-                  id="salesGrad"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop
-                    offset="5%"
-                    stopColor={AMBER}
-                    stopOpacity={0.3}
-                  />
-
-                  <stop
-                    offset="95%"
-                    stopColor={AMBER}
-                    stopOpacity={0}
-                  />
-                </linearGradient>
-
-                <linearGradient
-                  id="profitGrad"
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="1"
-                >
-                  <stop
-                    offset="5%"
-                    stopColor={GREEN}
-                    stopOpacity={0.3}
-                  />
-
-                  <stop
-                    offset="95%"
-                    stopColor={GREEN}
-                    stopOpacity={0}
-                  />
-                </linearGradient>
-              </defs>
-
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke={SLATE}
-              />
-
+              <CartesianGrid strokeDasharray="3 3" stroke={SLATE} />
               <XAxis
                 dataKey="date"
-                tick={{
-                  fill: MUTED,
-                  fontSize: 11,
-                }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
               />
-
               <YAxis
-                tick={{
-                  fill: MUTED,
-                  fontSize: 11,
-                }}
+                tick={AXIS_TICK}
                 axisLine={false}
                 tickLine={false}
+                width={52}
                 tickFormatter={(v) =>
-                  `₱${v >= 1000
-                    ? `${(
-                      v / 1000
-                    ).toFixed(1)}k`
-                    : v
-                  }`
+                  `₱${v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}`
                 }
               />
-
-              <Tooltip
-                content={
-                  <ChartTooltip currency />
-                }
-              />
-
+              <Tooltip content={<ChartTooltip currency />} />
               <Legend
-                wrapperStyle={{
-                  fontSize: 12,
-                  paddingTop: 8,
-                }}
+                wrapperStyle={{ fontSize: 12, paddingTop: 8 }}
                 formatter={(value) => (
-                  <span
-                    style={{
-                      color: MUTED,
-                    }}
-                  >
-                    {value}
-                  </span>
+                  <span style={{ color: MUTED }}>{value}</span>
                 )}
               />
-
               <Area
                 type="monotone"
                 dataKey="sales"
                 name="Sales"
                 stroke={AMBER}
                 strokeWidth={2}
-                fill="url(#salesGrad)"
-                dot={{
-                  fill: AMBER,
-                  r: 3,
-                }}
+                fill={AMBER}
+                fillOpacity={0.12}
+                dot={false}
+                activeDot={{ r: 3, fill: AMBER }}
+                isAnimationActive={false}
               />
-
               <Area
                 type="monotone"
                 dataKey="profit"
                 name="Profit"
                 stroke={GREEN}
                 strokeWidth={2}
-                fill="url(#profitGrad)"
-                dot={{
-                  fill: GREEN,
-                  r: 3,
-                }}
+                fill={GREEN}
+                fillOpacity={0.12}
+                dot={false}
+                activeDot={{ r: 3, fill: GREEN }}
+                isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>
@@ -651,63 +722,41 @@ export default function Dashboard() {
       </Card>
 
       {/* CHARTS ROW */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-12">
         {/* TRANSACTION COUNT */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Transaction Count
-            </CardTitle>
-          </CardHeader>
-
+        <Card className="lg:col-span-4">
+          <CardSectionHeader
+            eyebrow="Volume"
+            title="Transaction Count"
+            description="Jobs booked per day"
+          />
           <CardContent>
-            <ResponsiveContainer
-              width="100%"
-              height={200}
-            >
+            <ResponsiveContainer width="100%" height={200}>
               <BarChart
                 data={dashboard.salesTrend}
-                margin={{
-                  top: 4,
-                  right: 8,
-                  left: -20,
-                  bottom: 0,
-                }}
+                margin={{ top: 4, right: 8, left: -20, bottom: 0 }}
               >
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke={SLATE}
-                />
-
+                <CartesianGrid strokeDasharray="3 3" stroke={SLATE} />
                 <XAxis
                   dataKey="date"
-                  tick={{
-                    fill: MUTED,
-                    fontSize: 10,
-                  }}
+                  tick={COMPACT_TICK}
                   axisLine={false}
                   tickLine={false}
                 />
-
                 <YAxis
-                  tick={{
-                    fill: MUTED,
-                    fontSize: 10,
-                  }}
+                  tick={COMPACT_TICK}
                   axisLine={false}
                   tickLine={false}
                   allowDecimals={false}
+                  width={36}
                 />
-
-                <Tooltip
-                  content={<ChartTooltip />}
-                />
-
+                <Tooltip content={<ChartTooltip />} />
                 <Bar
                   dataKey="transactions"
                   name="Jobs"
                   fill={AMBER}
                   radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -715,80 +764,59 @@ export default function Dashboard() {
         </Card>
 
         {/* TOP SERVICES */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Top Services
-            </CardTitle>
-          </CardHeader>
-
+        <Card className="lg:col-span-5">
+          <CardSectionHeader
+            eyebrow="Service mix"
+            title="Top Services"
+            description="Most booked services this period"
+          />
           <CardContent>
-            {dashboard.topServices.length ===
-              0 ? (
-              <div className="flex items-center justify-center h-[200px] text-sm text-muted-foreground">
-                No data for period
-              </div>
+            {dashboard.topServices.length === 0 ? (
+              <ChartEmpty
+                icon={Wrench}
+                title="No services booked"
+                description="Booked services will appear here."
+              />
             ) : (
-              <ResponsiveContainer
-                width="100%"
-                height={200}
-              >
+              <ResponsiveContainer width="100%" height={200}>
                 <BarChart
                   data={dashboard.topServices}
                   layout="vertical"
-                  margin={{
-                    top: 0,
-                    right: 16,
-                    left: 0,
-                    bottom: 0,
-                  }}
+                  margin={{ top: 0, right: 16, left: 0, bottom: 0 }}
                 >
                   <CartesianGrid
                     strokeDasharray="3 3"
                     stroke={SLATE}
                     horizontal={false}
                   />
-
                   <XAxis
                     type="number"
-                    tick={{
-                      fill: MUTED,
-                      fontSize: 10,
-                    }}
+                    tick={COMPACT_TICK}
                     axisLine={false}
                     tickLine={false}
                     allowDecimals={false}
                   />
-
                   <YAxis
                     dataKey="name"
                     type="category"
-                    tick={{
-                      fill: MUTED,
-                      fontSize: 10,
-                    }}
+                    tick={COMPACT_TICK}
                     axisLine={false}
                     tickLine={false}
                     width={110}
                     tickFormatter={(v) => {
                       const text = String(v ?? "");
-
-                      return text.length > 16
-                        ? text.slice(0, 16) +
-                        "…"
+                      return text.length > 14
+                        ? `${text.slice(0, 14)}…`
                         : text;
                     }}
                   />
-
-                  <Tooltip
-                    content={<ChartTooltip />}
-                  />
-
+                  <Tooltip content={<ChartTooltip />} />
                   <Bar
                     dataKey="count"
                     name="Jobs"
                     fill={BLUE}
                     radius={[0, 4, 4, 0]}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               </ResponsiveContainer>
@@ -797,89 +825,57 @@ export default function Dashboard() {
         </Card>
 
         {/* PAYMENT METHODS */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Payment Methods
-            </CardTitle>
-          </CardHeader>
-
+        <Card className="lg:col-span-3">
+          <CardSectionHeader
+            eyebrow="Settlement"
+            title="Payment Methods"
+            description="Cash vs GCash jobs"
+          />
           <CardContent>
-            {dashboard.cashCount +
-              dashboard.gcashCount ===
-              0 ? (
-              <div className="flex items-center justify-center h-[200px] text-sm text-muted-foreground">
-                No transactions
-              </div>
+            {dashboard.cashCount + dashboard.gcashCount === 0 ? (
+              <ChartEmpty
+                icon={BarChart3}
+                title="No payments recorded"
+                description="Settlements will appear here."
+              />
             ) : (
-              <ResponsiveContainer
-                width="100%"
-                height={200}
-              >
+              <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
                   <Pie
                     data={paymentData}
                     cx="50%"
                     cy="45%"
-                    innerRadius={50}
-                    outerRadius={75}
+                    innerRadius={48}
+                    outerRadius={72}
                     paddingAngle={3}
                     dataKey="value"
+                    isAnimationActive={false}
                   >
-                    {paymentData.map(
-                      (_, i) => (
-                        <Cell
-                          key={i}
-                          fill={
-                            PIE_COLORS[i] ??
-                            AMBER
-                          }
-                        />
-                      ),
-                    )}
+                    {paymentData.map((_, i) => (
+                      <Cell key={i} fill={PIE_COLORS[i] ?? AMBER} />
+                    ))}
                   </Pie>
 
                   <Tooltip
-                    content={({
-                      active,
-                      payload,
-                    }) => {
-                      if (
-                        !active ||
-                        !payload?.length
-                      ) {
-                        return null;
-                      }
+                    content={({ active, payload }) => {
+                      if (!active || !payload?.length) return null;
 
                       const p = payload[0];
-
-                      if (!p) {
-                        return null;
-                      }
+                      if (!p) return null;
 
                       const total =
-                        dashboard.cashCount +
-                        dashboard.gcashCount;
-
+                        dashboard.cashCount + dashboard.gcashCount;
                       const pct = total
-                        ? (
-                          ((p.value as number) /
-                            total) *
-                          100
-                        ).toFixed(1)
-                        : 0;
+                        ? (((p.value as number) / total) * 100).toFixed(1)
+                        : "0.0";
 
                       return (
-                        <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg">
+                        <div className="rounded-lg border border-border bg-popover px-3 py-2 text-xs tabular-nums text-popover-foreground">
                           <p
-                            style={{
-                              color:
-                                p.payload?.fill ??
-                                "inherit",
-                            }}
+                            className="font-medium"
+                            style={{ color: p.payload?.fill ?? "inherit" }}
                           >
-                            {p.name}: {p.value} (
-                            {pct}%)
+                            {p.name}: {p.value} ({pct}%)
                           </p>
                         </div>
                       );
@@ -887,19 +883,12 @@ export default function Dashboard() {
                   />
 
                   <Legend
-                    wrapperStyle={{
-                      fontSize: 12,
-                      paddingTop: 4,
-                    }}
-                    formatter={(
-                      value,
-                      entry,
-                    ) => (
+                    wrapperStyle={{ fontSize: 12, paddingTop: 4 }}
+                    formatter={(value, entry) => (
                       <span
                         style={{
                           color:
-                            (entry as any)
-                              ?.color ?? MUTED,
+                            (entry as { color?: string })?.color ?? MUTED,
                         }}
                       >
                         {value}
@@ -914,170 +903,155 @@ export default function Dashboard() {
       </div>
 
       {/* BOTTOM ROW */}
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-12">
         {/* TOP PRODUCTS */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              Top Products Sold
-            </CardTitle>
-          </CardHeader>
-
+        <Card className="lg:col-span-4">
+          <CardSectionHeader
+            eyebrow="Retail"
+            title="Top Products Sold"
+            description="Fastest-moving items this period"
+          />
           <CardContent>
-            {dashboard.topProducts.length ===
-              0 ? (
-              <div className="flex items-center justify-center h-[180px] text-sm text-muted-foreground">
-                No data for period
-              </div>
+            {dashboard.topProducts.length === 0 ? (
+              <ChartEmpty
+                icon={Package}
+                title="No product sales"
+                description="Sold items will rank here."
+              />
             ) : (
               <div className="space-y-3">
-                {dashboard.topProducts.map(
-                  (item, i) => {
-                    const max =
-                      dashboard.topProducts[0]
-                        ?.count ?? 1;
+                {dashboard.topProducts.map((item, i) => {
+                  const max = dashboard.topProducts[0]?.count ?? 1;
+                  const percentage = max > 0 ? (item.count / max) * 100 : 0;
 
-                    const percentage =
-                      max > 0
-                        ? (item.count / max) *
-                        100
-                        : 0;
-
-                    return (
-                      <div
-                        key={i}
-                        className="space-y-1"
-                      >
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="font-medium truncate max-w-[70%]">
-                            {item.name}
-                          </span>
-
-                          <span className="text-muted-foreground text-xs">
-                            {item.count} sold
-                          </span>
-                        </div>
-
-                        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all"
-                            style={{
-                              width: `${percentage}%`,
-                              background: AMBER,
-                            }}
-                          />
-                        </div>
+                  return (
+                    <div key={i} className="space-y-1">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="truncate font-medium">{item.name}</span>
+                        <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                          {item.count} sold
+                        </span>
                       </div>
-                    );
-                  },
-                )}
+                      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </CardContent>
         </Card>
 
         {/* RECENT TRANSACTIONS */}
-        <Card className="lg:col-span-2">
-          <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-              Recent Transactions
-            </CardTitle>
-          </CardHeader>
+        <Card className="lg:col-span-8">
+          <CardSectionHeader
+            eyebrow="Latest activity"
+            title="Recent Transactions"
+            description="Newest jobs across this workspace"
+            action={
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 gap-1 text-xs"
+                onClick={() => setLocation("/transactions")}
+              >
+                View all
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Button>
+            }
+          />
 
           <CardContent>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Customer</TableHead>
-                  <TableHead>Phone / Device</TableHead>
-                  <TableHead>Job #</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Payment</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className={TH_CLASS}>Customer</TableHead>
+                  <TableHead className={TH_CLASS}>Device</TableHead>
+                  <TableHead className={TH_CLASS}>Job #</TableHead>
+                  <TableHead className={TH_CLASS}>Time</TableHead>
+                  <TableHead className={TH_CLASS}>Payment</TableHead>
+                  <TableHead className={TH_CLASS}>Status</TableHead>
+                  <TableHead className={cn(TH_CLASS, "text-right")}>
+                    Total
+                  </TableHead>
                 </TableRow>
               </TableHeader>
 
               <TableBody>
-                {dashboard.recentTransactions.map(
-                  (tx) => (
-                    <TableRow
-                      key={tx.id}
-                      onClick={() => setLocation("/transactions")}
-                      className="cursor-pointer transition-colors hover:bg-muted/40"
-                    >
-                      <TableCell className="font-medium">
-                        {tx.customerName || tx.customer || "Walk-in"}
-                      </TableCell>
+                {dashboard.recentTransactions.map((tx) => (
+                  <TableRow
+                    key={tx.id}
+                    tabIndex={0}
+                    onClick={() => setLocation("/transactions")}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setLocation("/transactions");
+                      }
+                    }}
+                    className="cursor-pointer transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  >
+                    <TableCell className="font-medium">
+                      {tx.customerName || tx.customer || "Walk-in"}
+                    </TableCell>
+                    <TableCell className="text-sm text-muted-foreground">
+                      {tx.customerPhone || tx.phoneModel || tx.unit || "—"}
+                    </TableCell>
+                    <TableCell>
+                      <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                        {tx.jobNumber || `#${tx.id}`}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                        <Clock className="h-3 w-3" />
+                        {tx.createdAt
+                          ? new Date(tx.createdAt).toLocaleTimeString("en-PH", {
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })
+                          : "—"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {tx.paymentMethod ? (
+                        <PaymentStatusBadge
+                          status={
+                            tx.paymentStatus === "partial" ? "partial" : "paid"
+                          }
+                          method={tx.paymentMethod}
+                        />
+                      ) : tx.paymentStatus === "partial" ? (
+                        <PaymentStatusBadge status="partial" />
+                      ) : (
+                        <Badge variant="outline">On pickup</Badge>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <JobStatusBadge status={tx.status} />
+                    </TableCell>
+                    <TableCell className="text-right font-semibold tabular-nums text-foreground">
+                      {formatCurrency(tx.total ?? tx.totalAmount ?? 0)}
+                    </TableCell>
+                  </TableRow>
+                ))}
 
-                      <TableCell className="text-muted-foreground text-sm">
-                        {tx.customerPhone || tx.phoneModel || tx.unit || "—"}
-                      </TableCell>
-
-                      <TableCell className="text-xs">
-                        <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-muted-foreground">
-                          {tx.jobNumber || `#${tx.id}`}
-                        </span>
-                      </TableCell>
-
-                      <TableCell>
-                        <div className="flex items-center text-muted-foreground text-xs gap-1">
-                          <Clock className="h-3 w-3" />
-
-                          {tx.createdAt
-                            ? new Date(
-                              tx.createdAt,
-                            ).toLocaleTimeString(
-                              "en-PH",
-                              {
-                                hour: "2-digit",
-                                minute:
-                                  "2-digit",
-                              },
-                            )
-                            : "—"}
-                        </div>
-                      </TableCell>
-
-                      <TableCell>
-                        {tx.paymentMethod ? (
-                          <PaymentStatusBadge
-                            status={tx.paymentStatus === "partial" ? "partial" : "paid"}
-                            method={tx.paymentMethod}
-                          />
-                        ) : tx.paymentStatus === "partial" ? (
-                          <PaymentStatusBadge status="partial" />
-                        ) : (
-                          <span className="text-xs italic text-muted-foreground">
-                            On pickup
-                          </span>
-                        )}
-                      </TableCell>
-
-                      <TableCell>
-                        <JobStatusBadge status={tx.status} />
-                      </TableCell>
-
-                      <TableCell className="text-right font-semibold tabular-nums text-foreground">
-                        {formatCurrency(tx.total ?? tx.totalAmount ?? 0)}
-                      </TableCell>
-                    </TableRow>
-                  ),
+                {dashboard.recentTransactions.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={7}>
+                      <EmptyState
+                        icon={Receipt}
+                        title="No transactions yet"
+                        description="New jobs will appear here as they are created."
+                        className="py-4"
+                      />
+                    </TableCell>
+                  </TableRow>
                 )}
-
-                {dashboard
-                  .recentTransactions.length ===
-                  0 && (
-                    <TableRow>
-                      <TableCell
-                        colSpan={7}
-                        className="text-center py-6 text-muted-foreground text-sm"
-                      >
-                        No transactions yet
-                      </TableCell>
-                    </TableRow>
-                  )}
               </TableBody>
             </Table>
           </CardContent>
@@ -1085,35 +1059,36 @@ export default function Dashboard() {
       </div>
 
       {/* LOW STOCK ALERTS */}
-      <Card
-        className={
-          dashboard.lowStockProducts.length > 0
-            ? "border-destructive/25 bg-destructive/5"
-            : ""
-        }
-      >
-        <CardHeader className="pb-4">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-            Low Stock Alerts
-          </CardTitle>
-        </CardHeader>
+      <Card>
+        <CardSectionHeader
+          eyebrow="Inventory risk"
+          title="Low Stock Alerts"
+          description="Items at or below their reorder point"
+          action={
+            dashboard.lowStockProducts.length > 0 ? (
+              <Badge variant="warning" className="tabular-nums">
+                {dashboard.lowStockProducts.length} item
+                {dashboard.lowStockProducts.length !== 1 ? "s" : ""}
+              </Badge>
+            ) : undefined
+          }
+        />
 
         <CardContent>
           {dashboard.lowStockProducts.length === 0 ? (
-            <p className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CheckCircle2 className="h-4 w-4 text-green-600" />
-              All stock levels OK
-            </p>
+            <EmptyState
+              icon={CheckCircle2}
+              title="All stock levels OK"
+              description="Nothing needs restocking right now."
+              className="py-6"
+            />
           ) : (
             <>
               <p className="mb-3 text-xs text-muted-foreground">
-                {dashboard.lowStockProducts.length} product
-                {dashboard.lowStockProducts.length !== 1 ? "s" : ""} at or
-                below reorder point
+                Review and restock before these block a sale or repair.
               </p>
 
-              <div className="divide-y divide-border/60 rounded-lg border border-border/60 bg-background/40">
+              <div className="divide-y divide-border/60 rounded-lg border border-border/60">
                 {dashboard.lowStockProducts.map((product) => {
                   const available = Math.max(
                     0,
@@ -1132,7 +1107,6 @@ export default function Dashboard() {
                         <p className="truncate text-sm font-medium">
                           {product.name}
                         </p>
-
                         <p className="truncate text-xs text-muted-foreground">
                           {product.category}
                           {product.category ? " · " : ""}
@@ -1142,6 +1116,7 @@ export default function Dashboard() {
 
                       <Badge
                         variant={outOfStock ? "destructive" : "warning"}
+                        className="shrink-0 tabular-nums"
                       >
                         {outOfStock ? "Out of stock" : `${available} left`}
                       </Badge>

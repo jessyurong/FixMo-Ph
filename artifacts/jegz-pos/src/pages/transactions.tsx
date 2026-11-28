@@ -423,12 +423,12 @@ const displayData = filtered || [];
                               {tx.customerName || tx.customer || "Walk-in"}
                             </p>
                             {(tx.customerPhone || tx.unit) && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                                 <Smartphone className="h-3 w-3" />{tx.customerPhone || tx.unit}
                               </span>
                             )}
                             {tx.phoneModel && (
-                              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                                 <Smartphone className="h-3 w-3" />{tx.phoneModel}
                               </span>
                             )}
@@ -462,7 +462,7 @@ const displayData = filtered || [];
                               type="button"
                               onClick={() => void copyJobNumber(tx.jobNumber!)}
                               title="Copy job number"
-                              className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
+                              className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-muted/80 hover:text-foreground"
                             >
                               {tx.jobNumber}
                               <Copy className="h-2.5 w-2.5 opacity-60" />
@@ -476,7 +476,7 @@ const displayData = filtered || [];
                         </div>
 
                         <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-muted/20 px-2.5 py-1.5">
-                          <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+                          <span className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                             <Wrench className="h-3.5 w-3.5" />
                             Repair progress
                           </span>
@@ -499,7 +499,7 @@ const displayData = filtered || [];
                               ))}
                             </SelectContent>
                           </Select>
-                          <span className="text-[11px] text-muted-foreground">
+                          <span className="text-xs text-muted-foreground">
                             Tracked separately from job status
                           </span>
                         </div>
@@ -606,7 +606,7 @@ const displayData = filtered || [];
                 { title: "Top Products", data: stats.topProducts },
               ].map((section, index) => (
                 <div key={section.title} className={index > 0 ? "border-t border-border/60" : ""}>
-                  <p className="px-4 pb-1 pt-3 text-[11px] font-medium text-muted-foreground">
+                  <p className="px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground">
                     {section.title}
                   </p>
                   <ul className="divide-y divide-border/50 pb-2">
@@ -771,19 +771,19 @@ const displayData = filtered || [];
           {detailsTx && (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2">
-                {detailsTx.jobNumber && <span className="font-mono text-primary font-bold">{detailsTx.jobNumber}</span>}
+                {detailsTx.jobNumber && <span className="font-mono text-primary font-semibold">{detailsTx.jobNumber}</span>}
               </div>
               <div className="grid gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Job status</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Job status</p>
                   <JobStatusBadge status={detailsTx.status} />
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Repair progress</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Repair progress</p>
                   <RepairStatusBadge status={repairStatusFor(detailsTx)} />
                 </div>
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Payment</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Payment</p>
                   <PaymentStatusBadge status={detailsTx.paymentStatus} method={detailsTx.paymentMethod} />
                 </div>
               </div>

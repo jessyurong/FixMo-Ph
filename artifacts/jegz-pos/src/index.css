@@ -2,6 +2,38 @@
 @import "tw-animate-css";
 @plugin "@tailwindcss/typography";
 
+@font-face {
+  font-family: "IBM Plex Sans Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  src: url("@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2") format("woff2-variations");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
@@ -68,7 +100,7 @@
 
 /* ─── Shared base ──────────────────────────────────────────────────────────── */
 :root {
-  --app-font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --app-font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
   --radius: 0.625rem;
@@ -79,8 +111,8 @@
 
   --success: 152 52% 38%;
   --success-foreground: 0 0% 100%;
-  --warning: 32 90% 46%;
-  --warning-foreground: 30 40% 8%;
+  --warning: 42 92% 34%;
+  --warning-foreground: 40 60% 96%;
   --info: 210 78% 46%;
   --info-foreground: 0 0% 100%;
 }
@@ -120,7 +152,7 @@
 
   --success: 152 52% 44%;
   --success-foreground: 150 40% 8%;
-  --warning: 36 92% 52%;
+  --warning: 48 96% 60%;
   --warning-foreground: 30 40% 8%;
   --info: 210 78% 60%;
   --info-foreground: 210 40% 8%;
@@ -179,8 +211,8 @@
 
   --success: 152 52% 34%;
   --success-foreground: 0 0% 100%;
-  --warning: 32 90% 42%;
-  --warning-foreground: 30 40% 8%;
+  --warning: 42 92% 34%;
+  --warning-foreground: 40 60% 96%;
   --info: 210 78% 42%;
   --info-foreground: 0 0% 100%;
 
@@ -238,8 +270,8 @@
 
   --success: 152 52% 34%;
   --success-foreground: 0 0% 100%;
-  --warning: 24 85% 45%;
-  --warning-foreground: 0 0% 100%;
+  --warning: 42 92% 34%;
+  --warning-foreground: 40 60% 96%;
   --info: 210 78% 42%;
   --info-foreground: 0 0% 100%;
 
@@ -297,8 +329,8 @@
 
   --success: 152 52% 34%;
   --success-foreground: 0 0% 100%;
-  --warning: 32 90% 42%;
-  --warning-foreground: 30 40% 8%;
+  --warning: 42 92% 34%;
+  --warning-foreground: 40 60% 96%;
   --info: 205 85% 40%;
   --info-foreground: 0 0% 100%;
 
@@ -356,8 +388,8 @@
 
   --success: 152 52% 34%;
   --success-foreground: 0 0% 100%;
-  --warning: 32 90% 42%;
-  --warning-foreground: 30 40% 8%;
+  --warning: 42 92% 34%;
+  --warning-foreground: 40 60% 96%;
   --info: 265 65% 50%;
   --info-foreground: 0 0% 100%;
 
@@ -445,22 +477,9 @@
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes track-pop {
-  0% { transform: scale(0.4); opacity: 0; }
-  70% { transform: scale(1.08); }
-  100% { transform: scale(1); opacity: 1; }
-}
 @keyframes track-ping {
   0% { transform: scale(0.85); opacity: 0.55; }
   80%, 100% { transform: scale(1.9); opacity: 0; }
-}
-@keyframes track-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
-}
-@keyframes track-sheen {
-  0% { transform: translateX(-120%); }
-  100% { transform: translateX(220%); }
 }
 @keyframes track-line {
   from { transform: scaleY(0); }
@@ -473,34 +492,19 @@
 .repair-track .step-in {
   animation: track-rise 0.45s cubic-bezier(0.22, 0.8, 0.28, 1) both;
 }
-.repair-track .pop {
-  animation: track-pop 0.4s cubic-bezier(0.22, 0.8, 0.28, 1) both;
-}
 .repair-track .live-ping {
   animation: track-ping 1.8s ease-out infinite;
-}
-.repair-track .bob {
-  animation: track-bob 2.4s ease-in-out infinite;
 }
 .repair-track .line-grow {
   transform-origin: top;
   animation: track-line 0.45s ease both;
 }
-.repair-track .bar-sheen {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  animation: track-sheen 2.2s ease-in-out infinite;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .repair-track .rise,
   .repair-track .step-in,
-  .repair-track .pop,
   .repair-track .live-ping,
-  .repair-track .bob,
-  .repair-track .line-grow,
-  .repair-track .bar-sheen {
+  .repair-track .line-grow {
     animation: none;
   }
 }

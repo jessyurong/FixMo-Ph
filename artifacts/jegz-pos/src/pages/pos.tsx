@@ -1113,7 +1113,7 @@ export default function PosPage() {
                         alt={name}
                       />
                       {inCartQty > 0 && (
-                        <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground shadow-sm">
+                        <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground shadow-sm">
                           {inCartQty} in cart
                         </span>
                       )}
@@ -1123,7 +1123,7 @@ export default function PosPage() {
                       {isProduct && avails !== undefined && (
                         <span
                           className={cn(
-                            "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium",
+                            "shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium",
                             outOfStock
                               ? "bg-destructive/10 text-destructive"
                               : avails <= 2
@@ -1204,7 +1204,7 @@ export default function PosPage() {
           <CardContent className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden">
             {cart.length === 0 ? (
               <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-                <ShoppingCart className="h-6 w-6 text-muted-foreground/60" />
+                <ShoppingCart className="h-6 w-6 text-muted-foreground" />
                 Your cart is empty
               </div>
             ) : (
@@ -1534,7 +1534,7 @@ export default function PosPage() {
                         key={preset.label}
                         type="button"
                         onClick={() => setCashReceived(String(preset.val))}
-                        className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        className="rounded-md border border-border bg-muted/50 px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                       >
                         {preset.label}
                       </button>
@@ -1788,7 +1788,7 @@ export default function PosPage() {
                       title="Repair tracking QR code"
                     />
                   </div>
-                  <p className="max-w-full break-all text-[11px] text-muted-foreground">{receiptTrackUrl}</p>
+                  <p className="max-w-full break-all text-xs text-muted-foreground">{receiptTrackUrl}</p>
                 </div>
                 <Button type="button" variant="outline" onClick={() => printReceipt(shopProfile, settings, receipt)}>
                   <Printer className="mr-2 h-4 w-4" /> Print Receipt

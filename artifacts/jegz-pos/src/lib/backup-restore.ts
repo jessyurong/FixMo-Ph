@@ -21,6 +21,7 @@
  */
 
 import { localDb, LOCAL_TABLES } from './local-db';
+import { jobNumberSequence } from './job-number';
 import { normalizeStatus, paymentStatusFor, ensureJobNumbers, normalizeServiceCatalog } from './offline-data-services';
 import { writeFileToStorageFolder } from './storage-folder';
 import { queueAllLocalRecords, queueDeletedRows } from './sync-engine';
@@ -487,23 +488,19 @@ async function mergeTableRows(
 }
 
 /**
- * Raise the per-year job-number counter to the highest JEGZ sequence number
- * actually present in the transactions table. This keeps future job numbers
- * from colliding with numbers imported from another device.
+ * Raise the per-year job-number counter to the highest FixMo PH or legacy JEGZ
+ * sequence number actually present in the transactions table. This keeps
+ * future job numbers from colliding with numbers imported from another device.
  */
 async function reconcileJobNumberCounter(): Promise<void> {
   const year = String(new Date().getFullYear());
   const counterKey = `jobSeqGlobal_${year}`;
-  const prefix = `JEGZ-${year}-`;
   try {
     const transactions = await localDb.transactions.toArray();
     let maxSeq = 0;
     for (const tx of transactions) {
-      const jn = String((tx as any).jobNumber || '');
-      if (jn.startsWith(prefix)) {
-        const n = parseInt(jn.slice(prefix.length), 10);
-        if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
-      }
+      const existingSeq = jobNumberSequence((tx as any).jobNumber, year);
+      if (existingSeq > maxSeq) maxSeq = existingSeq;
     }
     const meta = await localDb.meta.get(counterKey);
     const current = typeof meta?.value === 'number' && Number.isFinite(meta.value) ? meta.value : 0;
