@@ -364,7 +364,8 @@ export default function PreOrdersPage() {
                     <div className="min-w-0">
                       <p className="truncate font-medium">{item.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {item.quantity} × {formatCurrency(item.basePrice)} · {item.markupPercentage}% markup
+                        {item.quantity} × {formatCurrency(item.basePrice)} ·{" "}
+                        {Number(item.markupPercentage || 0) > 0 ? `${item.markupPercentage}% markup` : "no markup"}
                       </p>
                     </div>
                     <span className="shrink-0 font-medium tabular-nums">{formatCurrency(item.subtotal)}</span>

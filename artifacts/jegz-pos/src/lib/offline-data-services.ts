@@ -773,7 +773,7 @@ export const transactionService = {
     );
   },
 
-  async getStats(period: 'today' | 'week' | 'month' | 'year'): Promise<TransactionStats> {
+  async getStats(period: 'today' | 'week' | 'month' | 'year' | 'all'): Promise<TransactionStats> {
     const { txs, items } = await buildLists();
     const itemIndex = new Map<number, TransactionItem[]>();
     for (const item of items) {
@@ -789,10 +789,11 @@ export const transactionService = {
         case 'week': return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
         case 'month': return new Date(now.getFullYear(), now.getMonth(), 1);
         case 'year': return new Date(now.getFullYear(), 0, 1);
+        default: return null;
       }
     })();
 
-    const periodTxs = txs.filter(tx => new Date(tx.createdAt || 0) >= start);
+    const periodTxs = start ? txs.filter(tx => new Date(tx.createdAt || 0) >= start) : txs;
     const completed = periodTxs.filter(tx => isCompletedStatus(tx.status));
     const open = periodTxs.filter(tx => isOpenStatus(tx.status));
 

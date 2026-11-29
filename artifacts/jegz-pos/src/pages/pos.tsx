@@ -49,6 +49,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PageHeader, SearchInput, EmptyState, ConfirmDialog } from "@/components/page";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -124,6 +125,7 @@ export default function PosPage() {
   const [preOrderDeposit, setPreOrderDeposit] = useState("");
   const [preOrderExpectedDate, setPreOrderExpectedDate] = useState("");
   const [preOrderNotes, setPreOrderNotes] = useState("");
+  const [applyPreOrderMarkup, setApplyPreOrderMarkup] = useState(true);
 
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
@@ -486,8 +488,9 @@ export default function PosPage() {
     const itemId = item.id ?? item._id ?? item.name;
     const basePrice = Number(item.price ?? item.sellingPrice ?? item.amount ?? 0);
     const availableStock = type === "product" ? availableOf(item) : undefined;
+    const preOrderMarkupPct = asPreOrder && applyPreOrderMarkup ? preOrderMarkup : 0;
     const finalPrice = asPreOrder
-      ? round2(basePrice + (basePrice * preOrderMarkup) / 100)
+      ? round2(basePrice + (basePrice * preOrderMarkupPct) / 100)
       : basePrice;
 
     const existing = cart.find(
@@ -543,8 +546,8 @@ export default function PosPage() {
         cost: type === "service" ? Number(item.cost) || 0 : Number(item.cost) > 0 ? Number(item.cost) : undefined,
         isPreOrder: asPreOrder,
         basePrice: asPreOrder ? basePrice : undefined,
-        markupPercentage: asPreOrder ? preOrderMarkup : undefined,
-        markupAmount: asPreOrder ? round2((basePrice * preOrderMarkup) / 100) : undefined,
+        markupPercentage: asPreOrder ? preOrderMarkupPct : undefined,
+        markupAmount: asPreOrder ? round2((basePrice * preOrderMarkupPct) / 100) : undefined,
       };
       return [...currentCart, row];
     });
@@ -572,8 +575,33 @@ export default function PosPage() {
     );
   };
 
+  /**
+   * Toggle the pre-order markup for the current order. Recomputes every
+   * pre-order row from its stored base price so switching back and forth stays
+   * lossless.
+   */
+  const setPreOrderMarkupEnabled = (enabled: boolean) => {
+    setApplyPreOrderMarkup(enabled);
+    setCart((currentCart) =>
+      currentCart.map((item) => {
+        if (!item.isPreOrder) return item;
+        const basePrice = item.basePrice ?? item.price;
+        const markupPercentage = enabled ? preOrderMarkup : 0;
+        const markupAmount = round2((basePrice * markupPercentage) / 100);
+        return {
+          ...item,
+          basePrice,
+          markupPercentage,
+          markupAmount,
+          price: round2(basePrice + markupAmount),
+        };
+      }),
+    );
+  };
+
   const clearCart = () => {
     setCart([]);
+    setApplyPreOrderMarkup(true);
     setCustomerName("");
     setCustomerPhone("");
     setPhoneBrand("");
@@ -666,7 +694,8 @@ export default function PosPage() {
         });
       }
       const qty = Math.max(1, Number(productForm.quantity) || 1);
-      const finalPrice = asPreOrder ? round2(price + (price * preOrderMarkup) / 100) : price;
+      const preOrderMarkupPct = asPreOrder && applyPreOrderMarkup ? preOrderMarkup : 0;
+      const finalPrice = asPreOrder ? round2(price + (price * preOrderMarkupPct) / 100) : price;
       setCart((current) => [
         ...current,
         {
@@ -681,8 +710,8 @@ export default function PosPage() {
           savedToList: productForm.saveToList,
           isPreOrder: asPreOrder,
           basePrice: asPreOrder ? price : undefined,
-          markupPercentage: asPreOrder ? preOrderMarkup : undefined,
-          markupAmount: asPreOrder ? round2((price * preOrderMarkup) / 100) : undefined,
+          markupPercentage: asPreOrder ? preOrderMarkupPct : undefined,
+          markupAmount: asPreOrder ? round2((price * preOrderMarkupPct) / 100) : undefined,
         },
       ]);
       setProductForm({ name: "", cost: "0", price: "0", quantity: "1", saveToList: false });
@@ -733,8 +762,12 @@ export default function PosPage() {
   const buildPreOrderItems = (): PreOrderItem[] =>
     cart.map((item) => {
       const basePrice = item.basePrice ?? item.price;
-      const markupPercentage = item.markupPercentage ?? preOrderMarkup;
-      const markupAmount = item.markupAmount ?? round2((basePrice * markupPercentage) / 100);
+      const markupPercentage = applyPreOrderMarkup
+        ? (item.markupPercentage ?? preOrderMarkup)
+        : 0;
+      const markupAmount = applyPreOrderMarkup
+        ? (item.markupAmount ?? round2((basePrice * markupPercentage) / 100))
+        : 0;
       const price = round2(basePrice + markupAmount);
       return {
         type: item.type,
@@ -1161,7 +1194,7 @@ export default function PosPage() {
                             size="sm"
                             onClick={() => addToCart(item, "product", true)}
                             className="gap-1"
-                            title={`Pre-order at ${preOrderMarkup}% markup`}
+                            title={applyPreOrderMarkup && preOrderMarkup > 0 ? `Pre-order at ${preOrderMarkup}% markup` : "Pre-order at base price"}
                           >
                             <Tag className="h-3 w-3" /> Pre-order
                           </Button>
@@ -1229,7 +1262,12 @@ export default function PosPage() {
                           </p>
                           {item.isPreOrder && (
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Base {formatCurrency(item.basePrice ?? item.price)} · +{item.markupPercentage}% markup (<span className="font-medium text-primary">+{formatCurrency(item.markupAmount ?? 0)}</span>)
+                              Base {formatCurrency(item.basePrice ?? item.price)}
+                              {Number(item.markupPercentage || 0) > 0 ? (
+                                <> · +{item.markupPercentage}% markup (<span className="font-medium text-primary">+{formatCurrency(item.markupAmount ?? 0)}</span>)</>
+                              ) : (
+                                <> · no markup</>
+                              )}
                             </p>
                           )}
                         </div>
@@ -1269,8 +1307,10 @@ export default function PosPage() {
                   </div>
                   {hasPreOrder && (
                     <div className="rounded-md border border-info/20 bg-info/10 px-3 py-2 text-xs text-info">
-                      Includes pre-order items — markup is added automatically and stock is
-                      unaffected until the order is fulfilled.
+                      Includes pre-order items — stock is unaffected until the order is fulfilled.
+                      {applyPreOrderMarkup && preOrderMarkup > 0
+                        ? ` ${preOrderMarkup}% markup is applied automatically.`
+                        : " No markup is applied."}
                     </div>
                   )}
                   <div className="flex items-center justify-between text-xl font-semibold">
@@ -1397,10 +1437,10 @@ export default function PosPage() {
                 variant="outline"
                 onClick={() => addCustomProduct(true)}
                 disabled={isSubmitting}
-                title={`Pre-order at ${preOrderMarkup}% markup`}
+                title={applyPreOrderMarkup && preOrderMarkup > 0 ? `Pre-order at ${preOrderMarkup}% markup` : "Pre-order at base price"}
               >
                 <Tag className="h-4 w-4 mr-1" />
-                {isSubmitting ? "Adding..." : `Pre-order (${preOrderMarkup}%)`}
+                {isSubmitting ? "Adding..." : applyPreOrderMarkup && preOrderMarkup > 0 ? `Pre-order (${preOrderMarkup}%)` : "Pre-order"}
               </Button>
             </div>
           </div>
@@ -1663,12 +1703,31 @@ export default function PosPage() {
               <Textarea rows={2} value={preOrderNotes} onChange={(e) => setPreOrderNotes(e.target.value)} placeholder="Supplier, arrival details, special instructions..." />
             </div>
 
+            {preOrderMarkup > 0 && (
+              <div className="flex items-start justify-between gap-4 rounded-lg border border-border/60 p-3">
+                <div className="min-w-0">
+                  <Label htmlFor="preorder-markup-toggle" className="font-medium">
+                    Apply {preOrderMarkup}% markup
+                  </Label>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    Turn off to charge the base price. This only affects the current pre-order.
+                  </p>
+                </div>
+                <Switch
+                  id="preorder-markup-toggle"
+                  checked={applyPreOrderMarkup}
+                  onCheckedChange={setPreOrderMarkupEnabled}
+                />
+              </div>
+            )}
+
             <div className="space-y-2 rounded-lg border border-border/60 bg-muted/30 p-3 text-sm">
               <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Items ({totalItems})</p>
               {preOrderItems.map((item, index) => (
                 <div key={`${item.type}-${item.name}-${index}`} className="flex justify-between gap-2">
                   <span className="truncate text-muted-foreground">
-                    {item.quantity} × {item.name} ({item.markupPercentage}% markup)
+                    {item.quantity} × {item.name}
+                    {Number(item.markupPercentage || 0) > 0 ? ` (${item.markupPercentage}% markup)` : " (no markup)"}
                   </span>
                   <span className="shrink-0 font-medium">{formatCurrency(item.subtotal)}</span>
                 </div>

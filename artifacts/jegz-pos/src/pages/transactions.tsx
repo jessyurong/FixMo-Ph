@@ -24,7 +24,7 @@ import {
   trackingPageUrl,
 } from "@/lib/tracking-config";
 import { useShopProfile, useGetSettings } from "@/lib/offline-api";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader, StatGroup, Stat, SearchInput, ListSkeleton, EmptyState, ConfirmDialog } from "@/components/page";
 import {
   DropdownMenu,
@@ -341,10 +341,11 @@ const displayData = filtered || [];
   };
 
   return (
-    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-7.5rem)]">
+    <div className="flex flex-col gap-4 lg:h-full lg:min-h-0">
       <PageHeader
         title="Transaction History"
         description="Every job, payment, and repair status in one place."
+        className="shrink-0"
         actions={
           <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
             <TabsList className="grid w-full grid-cols-4 sm:w-[340px]">
@@ -368,8 +369,8 @@ const displayData = filtered || [];
         </StatGroup>
       )}
 
-      <div className="flex min-h-0 flex-1 gap-4">
-        <Card className="flex h-[65vh] flex-col overflow-hidden lg:h-auto lg:min-h-0 lg:flex-1">
+      <div className="flex min-h-0 lg:flex-1">
+        <Card className="flex flex-col overflow-hidden lg:min-h-0 lg:flex-1">
           <CardHeader className="flex shrink-0 flex-row flex-wrap items-center gap-2 space-y-0 border-b border-border/60 py-3">
             <SearchInput
               placeholder="Search by customer, phone, model, or job #..."
@@ -390,8 +391,8 @@ const displayData = filtered || [];
               </Tabs>
             </div>
           </CardHeader>
-          <CardContent className="min-h-0 flex-1 p-0">
-            <ScrollArea className="h-full">
+          <CardContent className="p-0 lg:min-h-0 lg:flex-1">
+            <ScrollArea className="lg:h-full">
               {isLoadingTx ? (
                 <ListSkeleton rows={6} />
               ) : displayData.length === 0 ? (
@@ -593,40 +594,6 @@ const displayData = filtered || [];
             </ScrollArea>
           </CardContent>
         </Card>
-
-        {stats && (
-          <Card className="hidden w-64 shrink-0 self-start xl:block">
-            <CardHeader className="border-b border-border/60 py-3">
-              <CardTitle className="text-sm">Period highlights</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              {[
-                { title: "Top Models", data: stats.topModels },
-                { title: "Top Services", data: stats.topServices },
-                { title: "Top Products", data: stats.topProducts },
-              ].map((section, index) => (
-                <div key={section.title} className={index > 0 ? "border-t border-border/60" : ""}>
-                  <p className="px-4 pb-1 pt-3 text-xs font-medium text-muted-foreground">
-                    {section.title}
-                  </p>
-                  <ul className="divide-y divide-border/50 pb-2">
-                    {(section.data || []).map((m, i) => (
-                      <li key={i} className="flex items-center justify-between gap-2 px-4 py-1.5 text-sm">
-                        <span className="truncate text-muted-foreground">{m.name}</span>
-                        <span className="shrink-0 font-medium tabular-nums text-foreground">{m.count}</span>
-                      </li>
-                    ))}
-                    {(section.data || []).length === 0 && (
-                      <li>
-                        <EmptyState title="No data" className="py-2 text-xs" />
-                      </li>
-                    )}
-                  </ul>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        )}
       </div>
 
       {/* Complete Dialog */}
