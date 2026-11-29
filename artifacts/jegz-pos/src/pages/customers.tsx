@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
+  ClipboardList,
   Users,
   Smartphone,
   Wrench,
@@ -191,19 +192,20 @@ export default function CustomersPage() {
           <CardContent className="min-h-0 flex-1 p-0">
             <ScrollArea className="h-full">
               {!selected ? (
-                <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                  <Users className="mb-3 h-8 w-8 text-muted-foreground" />
-                  <p className="text-sm font-medium">No customer selected</p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Pick a customer from the list to see their repair history.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={Users}
+                  title="No customer selected"
+                  description="Pick a customer from the list to see their repair history."
+                  className="py-16"
+                />
               ) : isLoadingHistory ? (
                 <ListSkeleton rows={4} />
               ) : history.length === 0 ? (
-                <div className="py-10 text-center text-sm text-muted-foreground">
-                  No jobs found for this customer.
-                </div>
+                <EmptyState
+                  icon={ClipboardList}
+                  title="No jobs found for this customer."
+                  className="py-10"
+                />
               ) : (
                 <div className="divide-y divide-border/60">
                   {history.map((tx) => (

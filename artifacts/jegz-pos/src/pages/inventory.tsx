@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { StockStatusBadge } from "@/components/status-badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -200,8 +201,6 @@ export default function InventoryPage() {
                   const reorderPoint = (product as any).reorderPoint ?? DEFAULT_REORDER_POINT;
                   const reserved = (product as any).reservedStock ?? 0;
                   const available = Math.max(0, (product.stock ?? 0) - reserved);
-                  const outOfStock = available === 0;
-                  const lowStock = !outOfStock && available <= reorderPoint;
                   const cost = product.cost ?? 0;
                   const sellingPrice = (product as any).sellingPrice ?? product.price ?? 0;
                   return (
@@ -219,11 +218,7 @@ export default function InventoryPage() {
                       <TableCell className="text-right tabular-nums text-success">{formatCurrency(sellingPrice - cost)}</TableCell>
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1.5">
-                          <Badge
-                            variant={outOfStock ? "destructive" : lowStock ? "warning" : "secondary"}
-                          >
-                            {outOfStock ? "0 · OUT" : lowStock ? `${available} · LOW` : available}
-                          </Badge>
+                          <StockStatusBadge available={available} reorderPoint={reorderPoint} compact />
                           {reserved > 0 && (
                             <span className="text-xs text-muted-foreground">({reserved} res.)</span>
                           )}

@@ -22,7 +22,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { JobStatusBadge, PaymentStatusBadge } from "@/components/status-badge";
+import {
+  JobStatusBadge,
+  PaymentStatusBadge,
+  StockStatusBadge,
+} from "@/components/status-badge";
 import {
   Tabs,
   TabsList,
@@ -36,7 +40,6 @@ import {
   Banknote,
   CheckCircle2,
   Clock,
-  LayoutDashboard,
   Package,
   Receipt,
   TrendingUp,
@@ -77,6 +80,7 @@ const COMPACT_TICK = { fill: MUTED, fontSize: 12 };
 const TH_CLASS =
   "text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 const EYEBROW_CLASS = TH_CLASS;
+const STAT_CELL_CLASS = "p-3.5 sm:p-4";
 
 const metricTones = {
   default: "text-foreground",
@@ -139,7 +143,7 @@ function MiniMetric({
     <Tag
       {...(onClick ? { type: "button" as const, onClick } : {})}
       className={cn(
-        "flex min-w-0 flex-col gap-1 px-4 py-3.5 text-left",
+        "flex min-w-0 flex-col gap-1 px-4 py-3 text-left",
         onClick &&
           "transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
       )}
@@ -216,34 +220,35 @@ function ChartTooltip({
 
 type TrendPoint = { date: string; sales: number; profit: number; transactions: number };
 
-type CandlePoint = TrendPoint & {
-  open: number;
-  close: number;
+type TrendView = "original" | "day-over-day";
+
+type DayChangePoint = TrendPoint & {
+  previous: number;
+  current: number;
   high: number;
   low: number;
   wick: [number, number];
 };
 
-function toCandles(rows: TrendPoint[]): CandlePoint[] {
+function toDayChanges(rows: TrendPoint[]): DayChangePoint[] {
   return rows.map((point, index) => {
-    const sales = Number(point.sales) || 0;
-    const profit = Number(point.profit) || 0;
-    const open = index > 0 ? Number(rows[index - 1].sales) || 0 : sales;
+    const current = Number(point.sales) || 0;
+    const previous = index > 0 ? Number(rows[index - 1].sales) || 0 : current;
     return {
       date: point.date,
-      sales,
-      profit,
+      sales: current,
+      profit: Number(point.profit) || 0,
       transactions: Number(point.transactions) || 0,
-      open,
-      close: sales,
-      high: Math.max(open, sales),
-      low: Math.min(open, sales),
-      wick: [Math.min(open, sales), Math.max(open, sales)],
+      previous,
+      current,
+      high: Math.max(previous, current),
+      low: Math.min(previous, current),
+      wick: [Math.min(previous, current), Math.max(previous, current)],
     };
   });
 }
 
-function candleDomain(rows: CandlePoint[]): [number, number] {
+function dayChangeDomain(rows: DayChangePoint[]): [number, number] {
   if (!rows.length) return [0, 1];
   const values = rows.flatMap((row) => [row.low, row.high, row.profit]);
   let min = Math.min(0, ...values);
@@ -256,16 +261,16 @@ function candleDomain(rows: CandlePoint[]): [number, number] {
   return [min === 0 ? 0 : min - pad, max + pad];
 }
 
-function CandleShape(props: {
+function DayChangeShape(props: {
   x?: number;
   y?: number;
   width?: number;
   height?: number;
-  payload?: CandlePoint;
+  payload?: DayChangePoint;
 }) {
   const { x = 0, y = 0, width = 0, height = 0, payload } = props;
   if (!payload) return null;
-  const up = payload.close >= payload.open;
+  const up = payload.current >= payload.previous;
   const color = up ? "hsl(var(--success))" : "hsl(var(--destructive))";
   const bodyWidth = Math.max(width - 4, 4);
   const bodyX = x + (width - bodyWidth) / 2;
@@ -286,10 +291,10 @@ function CandleShape(props: {
 
   const span = payload.high - payload.low || 1;
   const yFor = (value: number) => y + ((payload.high - value) / span) * height;
-  const openY = yFor(payload.open);
-  const closeY = yFor(payload.close);
-  const bodyTop = Math.min(openY, closeY);
-  const bodyHeight = Math.max(Math.abs(closeY - openY), 1.5);
+  const previousY = yFor(payload.previous);
+  const currentY = yFor(payload.current);
+  const bodyTop = Math.min(previousY, currentY);
+  const bodyHeight = Math.max(Math.abs(currentY - previousY), 1.5);
 
   return (
     <g>
@@ -299,29 +304,27 @@ function CandleShape(props: {
   );
 }
 
-function TradingTooltip({
+function DayChangeTooltip({
   active,
   payload,
   label,
 }: {
   active?: boolean;
-  payload?: Array<{ payload?: CandlePoint }>;
+  payload?: Array<{ payload?: DayChangePoint }>;
   label?: string;
 }) {
   const row = payload?.[0]?.payload;
   if (!active || !row) return null;
-  const change = row.close - row.open;
+  const change = row.current - row.previous;
   const up = change >= 0;
 
   return (
     <div className="rounded-lg border border-border bg-popover px-3 py-2 font-mono text-xs leading-5 tabular-nums text-popover-foreground">
       <p className="mb-1 text-muted-foreground">{label}</p>
-      <p>O {formatCurrency(row.open)}</p>
-      <p>H {formatCurrency(row.high)}</p>
-      <p>L {formatCurrency(row.low)}</p>
-      <p>C {formatCurrency(row.close)}</p>
+      <p>Previous {formatCurrency(row.previous)}</p>
+      <p>Sales {formatCurrency(row.current)}</p>
       <p style={{ color: up ? "hsl(var(--success))" : "hsl(var(--destructive))" }}>
-        {up ? "+" : "−"}
+        Change {up ? "+" : "−"}
         {formatCurrency(Math.abs(change))}
       </p>
       <p className="text-primary">Profit {formatCurrency(row.profit)}</p>
@@ -332,7 +335,7 @@ function TradingTooltip({
 export default function Dashboard() {
   const [, setLocation] = useLocation();
   const [period, setPeriod] = useState<Period>("today");
-  const [trendView, setTrendView] = useState<"original" | "trading">("original");
+  const [trendView, setTrendView] = useState<TrendView>("original");
 
   const {
     data: rawDashboard,
@@ -456,10 +459,7 @@ export default function Dashboard() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace overview"
-        icon={LayoutDashboard}
         title="Dashboard"
-        description="Cash flow, repair queue, and stock signals for the selected period."
         actions={
           <Tabs value={period} onValueChange={(v) => setPeriod(v as Period)}>
             <TabsList>
@@ -480,6 +480,7 @@ export default function Dashboard() {
           hint={`${dashboard.periodTransactions} job${dashboard.periodTransactions !== 1 ? "s" : ""} booked`}
           icon={Banknote}
           tone="accent"
+          className={STAT_CELL_CLASS}
         />
         <Stat
           label={`${dashboard.periodLabel} Profit`}
@@ -491,6 +492,7 @@ export default function Dashboard() {
           }
           icon={TrendingUp}
           tone="success"
+          className={STAT_CELL_CLASS}
         />
         <Stat
           label="Jobs in Queue"
@@ -498,6 +500,7 @@ export default function Dashboard() {
           hint="pending / in repair"
           icon={Clock}
           tone="warning"
+          className={STAT_CELL_CLASS}
           onClick={() => setLocation("/transactions")}
         />
         <Stat
@@ -506,43 +509,15 @@ export default function Dashboard() {
           hint="on open jobs"
           icon={Wallet}
           tone="danger"
+          className={STAT_CELL_CLASS}
           onClick={() => setLocation("/transactions")}
         />
       </StatGroup>
 
       {/* COUNTER SNAPSHOT */}
       <Card>
-        <CardSectionHeader
-          eyebrow="Counter snapshot"
-          title="Money and queue"
-          description="What still needs attention outside the headline totals."
-        />
+        <CardSectionHeader title="Counter snapshot" />
         <CardContent className="p-0">
-          {dashboard.pendingCount > 0 && (
-            <div className="flex flex-wrap items-center gap-2 border-b border-border/60 bg-warning/5 px-4 py-2.5">
-              <Clock className="h-4 w-4 shrink-0 text-warning" />
-              <p className="text-sm text-foreground">
-                <span className="font-semibold tabular-nums">
-                  {dashboard.pendingCount}
-                </span>{" "}
-                active job{dashboard.pendingCount !== 1 ? "s" : ""} in queue
-                <span className="text-muted-foreground">
-                  {" "}
-                  · pending + in repair
-                </span>
-              </p>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="ml-auto h-7 gap-1 text-xs"
-                onClick={() => setLocation("/transactions")}
-              >
-                Open queue
-                <ArrowUpRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          )}
-
           <div className="grid divide-y divide-border/60 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
             <MiniMetric
               label="Payment mix"
@@ -589,30 +564,26 @@ export default function Dashboard() {
       {/* SALES TREND */}
       <Card>
         <CardSectionHeader
-          eyebrow="Performance"
           title={trendLabel}
-          description="Sales and profit across the selected period"
           action={
             <Tabs
               value={trendView}
-              onValueChange={(value) =>
-                setTrendView(value as "original" | "trading")
-              }
+              onValueChange={(value) => setTrendView(value as TrendView)}
             >
               <TabsList>
                 <TabsTrigger value="original">Chart</TabsTrigger>
-                <TabsTrigger value="trading">Candles</TabsTrigger>
+                <TabsTrigger value="day-over-day">Day-over-day</TabsTrigger>
               </TabsList>
             </Tabs>
           }
         />
 
         <CardContent>
-          {trendView === "trading" ? (
+          {trendView === "day-over-day" ? (
             <div className="rounded-lg bg-muted/10 px-2 py-3">
               <ResponsiveContainer width="100%" height={260}>
                 <ComposedChart
-                  data={toCandles(dashboard.salesTrend)}
+                  data={toDayChanges(dashboard.salesTrend)}
                   margin={{ top: 8, right: 8, left: 4, bottom: 0 }}
                 >
                   <CartesianGrid stroke={SLATE} vertical={false} />
@@ -623,7 +594,7 @@ export default function Dashboard() {
                     tickLine={false}
                   />
                   <YAxis
-                    domain={candleDomain(toCandles(dashboard.salesTrend))}
+                    domain={dayChangeDomain(toDayChanges(dashboard.salesTrend))}
                     tick={AXIS_TICK}
                     axisLine={false}
                     tickLine={false}
@@ -633,7 +604,7 @@ export default function Dashboard() {
                     }
                   />
                   <Tooltip
-                    content={<TradingTooltip />}
+                    content={<DayChangeTooltip />}
                     cursor={{ stroke: MUTED, strokeDasharray: "3 3" }}
                   />
                   <Legend
@@ -648,7 +619,7 @@ export default function Dashboard() {
                     fill={GREEN}
                     maxBarSize={18}
                     isAnimationActive={false}
-                    shape={<CandleShape />}
+                    shape={<DayChangeShape />}
                   />
                   <Line
                     type="monotone"
@@ -728,7 +699,6 @@ export default function Dashboard() {
           <CardSectionHeader
             eyebrow="Volume"
             title="Transaction Count"
-            description="Jobs booked per day"
           />
           <CardContent>
             <ResponsiveContainer width="100%" height={200}>
@@ -768,7 +738,6 @@ export default function Dashboard() {
           <CardSectionHeader
             eyebrow="Service mix"
             title="Top Services"
-            description="Most booked services this period"
           />
           <CardContent>
             {dashboard.topServices.length === 0 ? (
@@ -829,7 +798,6 @@ export default function Dashboard() {
           <CardSectionHeader
             eyebrow="Settlement"
             title="Payment Methods"
-            description="Cash vs GCash jobs"
           />
           <CardContent>
             {dashboard.cashCount + dashboard.gcashCount === 0 ? (
@@ -909,7 +877,6 @@ export default function Dashboard() {
           <CardSectionHeader
             eyebrow="Retail"
             title="Top Products Sold"
-            description="Fastest-moving items this period"
           />
           <CardContent>
             {dashboard.topProducts.length === 0 ? (
@@ -951,7 +918,6 @@ export default function Dashboard() {
           <CardSectionHeader
             eyebrow="Latest activity"
             title="Recent Transactions"
-            description="Newest jobs across this workspace"
             action={
               <Button
                 variant="ghost"
@@ -1063,7 +1029,6 @@ export default function Dashboard() {
         <CardSectionHeader
           eyebrow="Inventory risk"
           title="Low Stock Alerts"
-          description="Items at or below their reorder point"
           action={
             dashboard.lowStockProducts.length > 0 ? (
               <Badge variant="warning" className="tabular-nums">
@@ -1096,7 +1061,6 @@ export default function Dashboard() {
                   );
                   const threshold =
                     product.reorderPoint ?? DEFAULT_REORDER_POINT;
-                  const outOfStock = available === 0;
 
                   return (
                     <div
@@ -1114,12 +1078,11 @@ export default function Dashboard() {
                         </p>
                       </div>
 
-                      <Badge
-                        variant={outOfStock ? "destructive" : "warning"}
-                        className="shrink-0 tabular-nums"
-                      >
-                        {outOfStock ? "Out of stock" : `${available} left`}
-                      </Badge>
+                      <StockStatusBadge
+                        available={available}
+                        reorderPoint={threshold}
+                        className="shrink-0"
+                      />
                     </div>
                   );
                 })}

@@ -8,6 +8,9 @@ import {
   Inbox,
   Package,
   PackageCheck,
+  Power,
+  PowerOff,
+  ShieldCheck,
   Stethoscope,
   Tag,
   Wrench,
@@ -141,4 +144,117 @@ export function PaymentStatusBadge({
     );
   }
   return <StatusPill meta={{ label: "Unpaid", tone: "outline", icon: Circle }} className={className} />;
+}
+
+const BACKJOB_STATUS_META: Record<string, StatusMeta> = {
+  pending: { label: "Pending", tone: "warning", icon: Clock3 },
+  in_progress: { label: "In Progress", tone: "info", icon: Wrench },
+  "in-progress": { label: "In Progress", tone: "info", icon: Wrench },
+  done: { label: "Done", tone: "success", icon: CheckCircle2 },
+  completed: { label: "Done", tone: "success", icon: CheckCircle2 },
+};
+
+/** Warranty-return repair status; preserves the backjob vocabulary. */
+export function BackjobStatusBadge({
+  status,
+  className,
+}: {
+  status?: string;
+  className?: string;
+}) {
+  const meta = BACKJOB_STATUS_META[normalizeStatus(status)] ?? BACKJOB_STATUS_META.pending;
+  return <StatusPill meta={meta} className={className} />;
+}
+
+/** Service/catalog availability. */
+export function ActiveStatusBadge({
+  active,
+  className,
+}: {
+  active?: boolean;
+  className?: string;
+}) {
+  return (
+    <StatusPill
+      meta={
+        active === false
+          ? { label: "Inactive", tone: "secondary", icon: PowerOff }
+          : { label: "Active", tone: "success", icon: Power }
+      }
+      className={className}
+    />
+  );
+}
+
+/** Storage folder permission state. */
+export function PermissionBadge({
+  permission,
+  className,
+}: {
+  permission: "granted" | "prompt" | "denied";
+  className?: string;
+}) {
+  const meta: StatusMeta =
+    permission === "granted"
+      ? { label: "Read/Write access granted", tone: "success", icon: BadgeCheck }
+      : permission === "denied"
+        ? { label: "Access denied", tone: "destructive", icon: XCircle }
+        : { label: "Access needs approval", tone: "warning", icon: Clock3 };
+  return <StatusPill meta={meta} className={className} />;
+}
+
+/** Warranty coverage state. */
+export function WarrantyBadge({
+  withinWarranty,
+  className,
+}: {
+  withinWarranty?: boolean;
+  className?: string;
+}) {
+  return (
+    <Badge
+      variant={withinWarranty ? "success" : "destructive"}
+      className={cn("gap-1.5", className)}
+    >
+      {withinWarranty && <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden />}
+      <span>{withinWarranty ? "Within warranty" : "Out of warranty"}</span>
+    </Badge>
+  );
+}
+
+/**
+ * Stock status for tables and compact alert lists. `compact` keeps the dense
+ * numeric labels used in the inventory table; the default reads naturally in
+ * dashboard alert rows.
+ */
+export function StockStatusBadge({
+  available,
+  reorderPoint,
+  compact = false,
+  className,
+}: {
+  available: number;
+  reorderPoint: number;
+  compact?: boolean;
+  className?: string;
+}) {
+  const units = Math.max(0, available);
+  const outOfStock = units === 0;
+  const lowStock = !outOfStock && units <= reorderPoint;
+  const variant: Tone = outOfStock ? "destructive" : lowStock ? "warning" : "secondary";
+  const label = compact
+    ? outOfStock
+      ? "0 · OUT"
+      : lowStock
+        ? `${units} · LOW`
+        : String(units)
+    : outOfStock
+      ? "Out of stock"
+      : `${units} left`;
+
+  return (
+    <Badge variant={variant} className={cn("tabular-nums", className)}>
+      {label}
+    </Badge>
+  );
 }

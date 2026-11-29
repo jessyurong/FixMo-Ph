@@ -42,6 +42,20 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-overlay: hsl(var(--overlay));
+  --color-switch-thumb: hsl(var(--switch-thumb));
+  --color-qr-surface: hsl(var(--qr-surface));
+
+  --color-swatch-dark: hsl(var(--swatch-dark));
+  --color-swatch-dark-ring: hsl(var(--swatch-dark-ring));
+  --color-swatch-white: hsl(var(--swatch-white));
+  --color-swatch-white-ring: hsl(var(--swatch-white-ring));
+  --color-swatch-warm: hsl(var(--swatch-warm));
+  --color-swatch-warm-ring: hsl(var(--swatch-warm-ring));
+  --color-swatch-sky: hsl(var(--swatch-sky));
+  --color-swatch-sky-ring: hsl(var(--swatch-sky-ring));
+  --color-swatch-violet: hsl(var(--swatch-violet));
+  --color-swatch-violet-ring: hsl(var(--swatch-violet-ring));
 
   --color-card: hsl(var(--card));
   --color-card-foreground: hsl(var(--card-foreground));
@@ -115,6 +129,23 @@
   --warning-foreground: 40 60% 96%;
   --info: 210 78% 46%;
   --info-foreground: 0 0% 100%;
+
+  /* Fixed-purpose surfaces that should not shift with the selected theme. */
+  --overlay: 0 0% 0%;
+  --switch-thumb: 0 0% 100%;
+  --qr-surface: 0 0% 100%;
+
+  /* Theme picker swatches: previews of each theme, not app surfaces. */
+  --swatch-dark: 215 28% 17%;
+  --swatch-dark-ring: 0 0% 100%;
+  --swatch-white: 0 0% 100%;
+  --swatch-white-ring: 215 20% 75%;
+  --swatch-warm: 40 90% 80%;
+  --swatch-warm-ring: 25 95% 55%;
+  --swatch-sky: 200 90% 85%;
+  --swatch-sky-ring: 200 90% 55%;
+  --swatch-violet: 260 85% 88%;
+  --swatch-violet-ring: 260 70% 60%;
 }
 
 /* ─── DARK theme (default) ─────────────────────────────────────────────────── */
@@ -501,10 +532,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .repair-track .rise,
-  .repair-track .step-in,
-  .repair-track .live-ping,
-  .repair-track .line-grow {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

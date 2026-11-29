@@ -3,7 +3,8 @@ import { useGetMonthlyReport, useGetTechnicianReport, useShopProfile } from "@/l
 import { formatCurrency } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PageHeader, StatGroup, Stat } from "@/components/page";
+import { EmptyState, PageHeader, StatGroup, Stat } from "@/components/page";
+import { PRINT_THEME_CSS } from "@/lib/print-theme";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -102,17 +103,18 @@ export default function ReportsPage() {
       <head>
         <title>${brandName} — Monthly Report</title>
         <style>
-          body { font-family: Arial, sans-serif; font-size: 12px; color: #111; margin: 24px; }
+          ${PRINT_THEME_CSS}
+          body { font-family: Arial, sans-serif; font-size: 12px; color: var(--print-fg); margin: 24px; }
           h1 { font-size: 18px; margin-bottom: 4px; }
-          h2 { font-size: 14px; margin: 16px 0 6px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+          h2 { font-size: 14px; margin: 16px 0 6px; border-bottom: 1px solid var(--print-border-strong); padding-bottom: 4px; }
           table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-          th { background: #f5f5f5; text-align: left; padding: 5px 8px; border: 1px solid #ddd; font-size: 11px; }
-          td { padding: 4px 8px; border: 1px solid #eee; }
+          th { background: var(--print-surface); text-align: left; padding: 5px 8px; border: 1px solid var(--print-border-strong); font-size: 11px; }
+          td { padding: 4px 8px; border: 1px solid var(--print-border); }
           .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
-          .summary-card { border: 1px solid #ddd; border-radius: 6px; padding: 8px 12px; }
-          .summary-card .label { font-size: 10px; color: #666; text-transform: uppercase; }
+          .summary-card { border: 1px solid var(--print-border-strong); border-radius: 6px; padding: 8px 12px; }
+          .summary-card .label { font-size: 10px; color: var(--print-muted); text-transform: uppercase; }
           .summary-card .value { font-size: 18px; font-weight: bold; }
-          .footer { margin-top: 24px; font-size: 10px; color: #999; text-align: center; }
+          .footer { margin-top: 24px; font-size: 10px; color: var(--print-faint); text-align: center; }
           @media print { body { margin: 12px; } }
         </style>
       </head>
@@ -121,7 +123,7 @@ export default function ReportsPage() {
           ${logoHtml}
           <div>
             <h1 style="font-size:18px;margin-bottom:4px;">${brandName}</h1>
-            ${brandLine ? `<p style="font-size:11px;color:#555;margin:0;">${brandLine}</p>` : ""}
+            ${brandLine ? `<p style="font-size:11px;color:var(--print-muted);margin:0;">${brandLine}</p>` : ""}
           </div>
         </div>
         <p>Monthly Report — <strong>${escHtml(monthly.monthLabel)}</strong> &nbsp;|&nbsp; Generated: ${new Date().toLocaleString("en-PH")}</p>
@@ -188,7 +190,7 @@ export default function ReportsPage() {
       {monthlyLoading ? (
         <div className="py-12 text-center text-sm text-muted-foreground">Loading report...</div>
       ) : !monthly ? (
-        <div className="py-12 text-center text-sm text-muted-foreground">No data available</div>
+        <EmptyState icon={Banknote} title="No data available" className="py-12" />
       ) : (
         <>
           <div className="flex items-center gap-2">
@@ -225,9 +227,11 @@ export default function ReportsPage() {
       {techLoading ? (
         <div className="py-8 text-center text-sm text-muted-foreground">Loading...</div>
       ) : techReport.length === 0 ? (
-        <div className="rounded-xl border border-border bg-card py-10 text-center text-sm text-muted-foreground">
-          No completed jobs in this period
-        </div>
+        <EmptyState
+          icon={Wrench}
+          title="No completed jobs in this period"
+          className="rounded-xl border border-border bg-card py-10"
+        />
       ) : (
         <>
           <div className="grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

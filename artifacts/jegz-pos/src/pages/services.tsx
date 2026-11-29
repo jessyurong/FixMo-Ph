@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
+import { ActiveStatusBadge } from "@/components/status-badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Edit, Trash2, Wrench, Power, PowerOff, ImagePlus, X } from "lucide-react";
+import { Plus, Edit, Trash2, Wrench, ImagePlus, X } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
@@ -309,10 +309,7 @@ export default function ServicesPage() {
                         <TableCell className="text-right tabular-nums text-muted-foreground">{cost > 0 ? formatCurrency(cost) : "—"}</TableCell>
                         <TableCell className="text-right tabular-nums text-success">{formatCurrency(profit)}</TableCell>
                         <TableCell>
-                          <Badge variant={active ? "success" : "secondary"} className="gap-1">
-                            {active ? <Power className="h-3 w-3" /> : <PowerOff className="h-3 w-3" />}
-                            {active ? "Active" : "Inactive"}
-                          </Badge>
+                          <ActiveStatusBadge active={active} />
                         </TableCell>
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">

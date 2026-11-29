@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState, TableSkeletonRows } from "@/components/page";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ArrowDownToLine, ArrowUpFromLine, Wallet } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -58,7 +59,7 @@ export default function CashDrawerPage() {
       <div className="flex items-center justify-between shrink-0">
         <h1 className="text-2xl font-bold tracking-tight text-primary">Cash Drawer</h1>
         <div className="flex gap-2">
-          <Button onClick={() => setModalType('deposit')} className="gap-2 bg-green-600 hover:bg-green-700">
+          <Button onClick={() => setModalType('deposit')} className="gap-2 bg-success text-success-foreground hover:bg-success/90">
             <ArrowDownToLine className="h-4 w-4" /> Deposit
           </Button>
           <Button onClick={() => setModalType('withdraw')} variant="destructive" className="gap-2">
@@ -95,9 +96,13 @@ export default function CashDrawerPage() {
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableRow><TableCell colSpan={5} className="text-center py-8">Loading...</TableCell></TableRow>
+                  <TableSkeletonRows columns={5} />
                 ) : !drawer?.entries?.length ? (
-                  <TableRow><TableCell colSpan={5} className="text-center py-8 text-muted-foreground">No drawer activity found</TableCell></TableRow>
+                  <TableRow>
+                    <TableCell colSpan={5} className="p-0">
+                      <EmptyState icon={Wallet} title="No drawer activity found" className="py-8" />
+                    </TableCell>
+                  </TableRow>
                 ) : (
                   drawer.entries.map((entry) => (
                     <TableRow key={entry.id}>
@@ -106,13 +111,13 @@ export default function CashDrawerPage() {
                         <Badge variant={
                           entry.type === 'sale' ? 'default' : 
                           entry.type === 'deposit' ? 'secondary' : 'destructive'
-                        } className={entry.type === 'deposit' ? 'bg-green-600 hover:bg-green-700 text-white' : ''}>
+                        } className={entry.type === 'deposit' ? 'bg-success text-success-foreground hover:bg-success/90' : ''}>
                           {entry.type.toUpperCase()}
                         </Badge>
                       </TableCell>
                       <TableCell>{entry.note || '-'}</TableCell>
                       <TableCell className={`text-right font-bold ${
-                        entry.type === 'withdraw' ? 'text-destructive' : 'text-green-500'
+                        entry.type === 'withdraw' ? 'text-destructive' : 'text-success'
                       }`}>
                         {entry.type === 'withdraw' ? '-' : '+'}{formatCurrency(entry.amount)}
                       </TableCell>

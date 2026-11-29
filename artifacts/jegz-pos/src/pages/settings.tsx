@@ -30,11 +30,11 @@ import {
   LOGO_ACCEPT_ATTR,
   type Settings,
   type SettingsInput,
-  type StorageFolderPermission,
 } from "@/lib/offline-api";
 import { useStorageFolder } from "@/lib/storage-folder-context";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/page";
+import { PermissionBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -595,29 +595,6 @@ function CloudSyncSection() {
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function PermissionBadge({ permission }: { permission: StorageFolderPermission }) {
-  const styles: Record<StorageFolderPermission, { label: string; cls: string }> = {
-    granted: {
-      label: "Read/Write access granted",
-      cls: "border-emerald-500/40 bg-emerald-500/10 text-emerald-700",
-    },
-    prompt: {
-      label: "Access needs approval",
-      cls: "border-warning/25 bg-warning/10 text-warning",
-    },
-    denied: {
-      label: "Access denied",
-      cls: "border-red-500/40 bg-red-500/10 text-red-700",
-    },
-  };
-  const item = styles[permission];
-  return (
-    <span className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium", item.cls)}>
-      {item.label}
-    </span>
   );
 }
 

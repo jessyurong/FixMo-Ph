@@ -49,11 +49,13 @@ Defined in `src/index.css`, exposed through `hsl(var(--token))` and `@theme inli
 --success / --success-foreground
 --warning / --warning-foreground
 --info / --info-foreground
---input / --ring
+--input / --ring / --overlay
+--switch-thumb / --qr-surface
+--swatch-dark / --swatch-white / --swatch-warm / --swatch-sky / --swatch-violet (+ matching -ring tokens)
 --sidebar / --sidebar-foreground / --sidebar-border / --sidebar-accent
 ```
 
-Themes: `dark` (default), `theme-white`, `theme-warm`, `theme-skyblue`, `theme-violet`. `src/lib/theme-context.tsx` applies the class to `document.documentElement`. Do not add UI colors outside these tokens.
+Themes: `dark` (default), `theme-white`, `theme-warm`, `theme-skyblue`, `theme-violet`. `src/lib/theme-context.tsx` applies the class to `document.documentElement`. Do not add UI colors outside these tokens. `--overlay`, `--switch-thumb`, and `--qr-surface` are fixed-purpose surfaces that deliberately do not follow the theme. Theme swatches are picker previews only. Print popups use the grayscale variables in `src/lib/print-theme.ts`; canvas flattening uses one documented pixel constant in `src/lib/image-utils.ts`.
 
 Status tones use semantic variants from `src/components/ui/badge.tsx`: `default`, `secondary`, `destructive`, `outline`, `success`, `warning`, `info`.
 
@@ -87,7 +89,7 @@ Use the shared helpers in `src/components/page.tsx`:
 - `StatGroup` + `Stat` — compact metric strip with `gap-px`, bordered cells, muted label, dominant value.
 - `SearchInput` — leading search icon and clear button.
 - `TableSkeletonRows` — loading rows.
-- `EmptyState` — icon in muted circle, short title, one-line description, optional action.
+- `EmptyState` — icon in muted circle, short title, one-line description, optional action. Use it for every no-data, no-selection, and empty-cart state; keep compact spacing overrides such as `py-4`, `py-8`, `py-10`, and `p-0` inside table cells or side panels. Loading states use `TableSkeletonRows` / `ListSkeleton`, not `EmptyState`.
 
 Typical page rhythm: `PageHeader`, then filter/toolbar row, then one or more `Card`s with tables or grids. Keep related controls close; put real space between sections.
 
@@ -123,7 +125,7 @@ Dashboard-local `ChartEmpty`: compact `EmptyState` with `py-10` and a domain ico
 
 ### Status badge
 
-Use `JobStatusBadge`, `RepairStatusBadge`, `PreOrderStatusBadge`, or `PaymentStatusBadge` from `src/components/status-badge.tsx`. Do not render raw status strings or invent one-off color classes. Badge base: `gap-1.5`, icon `h-3.5 w-3.5`, label 12px / 600 / `leading-5`.
+Use `JobStatusBadge`, `RepairStatusBadge`, `PreOrderStatusBadge`, `PaymentStatusBadge`, `BackjobStatusBadge`, `ActiveStatusBadge`, `PermissionBadge`, `WarrantyBadge`, or `StockStatusBadge` from `src/components/status-badge.tsx`. Do not render raw status strings or invent one-off color classes. Badge base: `gap-1.5`, icon `h-3.5 w-3.5`, label 12px / 600 / `leading-5`. Stock badges keep dense numeric labels in tables and natural labels in alert lists. Audit event types, user roles, payment methods, counts, and the public tracker's live-ping badge are metadata/special cases, not lifecycle statuses.
 
 ### Input and badge
 
@@ -146,7 +148,7 @@ From `src/components/layout.tsx`:
 
 ### Motion
 
-Existing `repair-track` keyframes in `src/index.css` are for the customer repair tracker only. After the polish pass they are limited to entrance rise, status ping, and timeline line growth. For product UI, animate `transform` and `opacity` under 300ms, use ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`), and honor `prefers-reduced-motion`. Repeated decorative motion is rejected.
+Existing `repair-track` keyframes in `src/index.css` are for the customer repair tracker only. After the polish pass they are limited to entrance rise, status ping, and timeline line growth. For product UI, animate `transform` and `opacity` under 300ms, use ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`), and honor `prefers-reduced-motion`. Repeated decorative motion is rejected. The global reduced-motion guard disables all animation, including spinners; text and static state must still communicate loading.
 
 ## Use what exists
 
@@ -156,6 +158,7 @@ Existing `repair-track` keyframes in `src/index.css` are for the customer repair
 4. Extract a component on the second real reuse of the same class string.
 5. Keep status vocabulary and colors centralized in `status-badge.tsx`.
 6. Do not mix role/sync/data logic into visual refactors. Shop identity and settings remain global/shared.
+7. Keep interactive targets at least 32px. Use invisible `after:` hit areas when the visible control must stay compact.
 
 ## Decisions
 
@@ -175,3 +178,12 @@ Existing `repair-track` keyframes in `src/index.css` are for the customer repair
 | 12px minimum text, solid muted tokens | Counter and mobile use need legible meta text | 2026-11-28 |
 | Public tracker uses fixed warm-paper tokens | QR recipients need a clean shop-branded view, not the staff theme | 2026-11-28 |
 | New job IDs use `FIXMO-PH-YYYY-NNNNNN` | Customer-facing IDs must match the FixMo PH identity; legacy JEGZ numbers stay valid for lookup and sequence safety | 2026-11-28 |
+| Dashboard section headers have no explanatory subtitles | Operators scan labels and values; repeated prose adds noise without information | 2026-11-28 |
+| Dashboard above-the-fold uses one KPI strip and one compact counter snapshot | Headline sales/profit first; queue and stock signals remain visible without competing stat walls | 2026-11-28 |
+| Status pills and empty states centralized app-wide | One vocabulary for lifecycle states and no-data states; special metadata stays local | 2026-11-28 |
+| Overlay, switch thumb, QR surface, and theme swatches are named tokens | Removes raw palette colors without forcing fixed-purpose surfaces to follow the selected theme | 2026-11-28 |
+| Print colors live in `print-theme.ts` | Print popups have no app CSS; grayscale print tokens keep output consistent and centralized | 2026-11-28 |
+| Sales trend alternate view is `Day-over-day`, not `Candles` | The chart compares previous and current sales; trading vocabulary mislabeled the data | 2026-11-28 |
+| Theme smoke test is static token check + build | No browser tooling in this environment; token completeness and class wiring are checked deterministically | 2026-11-28 |
+| 32px minimum hit areas using invisible overlays | Dense tables and sidebars stay compact while icon controls remain usable | 2026-11-28 |
+| Reduced motion disables all animation, including spinners | Static text and state remain; no decorative motion should survive the OS preference | 2026-11-28 |

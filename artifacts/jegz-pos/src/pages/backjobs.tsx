@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { BackjobStatusBadge, WarrantyBadge } from "@/components/status-badge";
 import { Plus, Trash2, ArrowRight, ShieldAlert, Wrench } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
@@ -114,13 +115,6 @@ export default function BackjobsPage() {
     });
   };
 
-  const statusVariant = (status: string) =>
-    status === "done" || status === "completed"
-      ? "success"
-      : status === "in_progress" || status === "in-progress"
-        ? "info"
-        : "warning";
-
   return (
     <div className="space-y-5">
       <PageHeader
@@ -165,9 +159,7 @@ export default function BackjobsPage() {
                 <div key={job.id} className="flex flex-col gap-3 px-4 py-4 transition-colors hover:bg-muted/25 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <Badge variant={statusVariant(job.status)} className="capitalize">
-                        {job.status.replace("_", " ")}
-                      </Badge>
+                      <BackjobStatusBadge status={job.status} />
                       <span className="text-sm font-medium text-foreground">{job.customer}</span>
                       <span className="text-sm text-muted-foreground">· {job.unit}</span>
                     </div>
@@ -178,9 +170,7 @@ export default function BackjobsPage() {
                         {String(job.technicianName || "No technician")}
                       </span>
                       <span>Original: {formatDate(String(job.originalRepairDate || "")).split(",")[0]}</span>
-                      <Badge variant={job.withinWarranty ? "success" : "destructive"}>
-                        {job.withinWarranty ? "Within warranty" : "Out of warranty"}
-                      </Badge>
+                      <WarrantyBadge withinWarranty={job.withinWarranty} />
                       <Badge variant="outline">
                         {job.cause === "human_error" ? "Human error" : "Warranty / defect"}
                       </Badge>

@@ -13,6 +13,9 @@ export const ITEM_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const ITEM_IMAGE_MAX_DIMENSION = 600;
 export const ITEM_IMAGE_QUALITY = 0.8;
 
+/** Pixel-level flattening color for generated JPEG/WebP fallbacks. */
+const IMAGE_FLATTEN_BACKGROUND = '#ffffff';
+
 export interface ResizeImageOptions {
   /** Longest edge in pixels. Defaults to 600. */
   maxDimension?: number;
@@ -92,7 +95,7 @@ export async function fileToResizedImageDataUrl(
   if (!ctx) throw new Error('Image processing is not supported in this browser.');
 
   // Flatten transparency to white for JPEG fallback friendliness.
-  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = IMAGE_FLATTEN_BACKGROUND;
   ctx.fillRect(0, 0, width, height);
   ctx.drawImage(img, 0, 0, width, height);
 

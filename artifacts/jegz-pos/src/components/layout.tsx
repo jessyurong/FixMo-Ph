@@ -108,11 +108,11 @@ const navGroups: NavGroup[] = [
 type ThemeOption = { id: Theme; label: string; dot: string };
 
 const THEMES: ThemeOption[] = [
-  { id: "dark", label: "Dark", dot: "bg-slate-800 ring-1 ring-white/20" },
-  { id: "white", label: "White", dot: "bg-white ring-1 ring-slate-300" },
-  { id: "warm", label: "Warm", dot: "bg-amber-200 ring-1 ring-orange-400" },
-  { id: "skyblue", label: "Sky Blue", dot: "bg-sky-200 ring-1 ring-sky-400" },
-  { id: "violet", label: "Light Violet", dot: "bg-violet-200 ring-1 ring-violet-400" },
+  { id: "dark", label: "Dark", dot: "bg-swatch-dark ring-1 ring-swatch-dark-ring/20" },
+  { id: "white", label: "White", dot: "bg-swatch-white ring-1 ring-swatch-white-ring" },
+  { id: "warm", label: "Warm", dot: "bg-swatch-warm ring-1 ring-swatch-warm-ring" },
+  { id: "skyblue", label: "Sky Blue", dot: "bg-swatch-sky ring-1 ring-swatch-sky-ring" },
+  { id: "violet", label: "Light Violet", dot: "bg-swatch-violet ring-1 ring-swatch-violet-ring" },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -259,7 +259,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Mobile backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/50 backdrop-blur-[1px] lg:hidden"
+          className="fixed inset-0 z-30 bg-overlay/50 backdrop-blur-[1px] lg:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -331,7 +331,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setCommandOpen(true)}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-lg border border-sidebar-border/80 bg-sidebar-accent/40 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                  "flex min-h-8 w-full items-center gap-2 rounded-lg border border-sidebar-border/80 bg-sidebar-accent/40 px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
                   collapsed && "justify-center px-0",
                 )}
               >
@@ -537,7 +537,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   onClick={handleManualSync}
                   disabled={syncing}
                   title={syncStatus.lastError || syncStatus.authError || "Click to sync now"}
-                  className="inline-flex min-w-0 items-center gap-1.5 truncate rounded px-1 py-0.5 transition-colors hover:bg-sidebar-accent/60 hover:text-foreground disabled:opacity-60"
+                  className="relative inline-flex min-w-0 items-center gap-1.5 truncate rounded px-1 py-0.5 transition-colors after:absolute after:-inset-y-1.5 after:content-[''] hover:bg-sidebar-accent/60 hover:text-foreground disabled:opacity-60"
                 >
                   <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", syncDotClass)} />
                   <span className="truncate">{syncLabel}</span>
@@ -590,7 +590,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={handleManualSync}
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-1 text-xs font-medium text-muted-foreground"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-border bg-muted/60 px-2 py-1 text-xs font-medium text-muted-foreground"
               title={syncLabel}
             >
               {!syncStatus.online ? <WifiOff className="h-3 w-3 text-warning" /> : <RefreshCw className={cn("h-3 w-3", syncing && "animate-spin")} />}

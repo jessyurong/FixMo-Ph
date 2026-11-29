@@ -112,7 +112,7 @@ function PreviewBlock({ preview }: { preview: RestorePreview }) {
           <strong>{preview.totals.existingPreserved}</strong>
         </p>
       </div>
-      <p className="font-medium text-emerald-700">
+      <p className="font-medium text-success">
         Merge Data will add missing records without replacing your existing local records.
       </p>
     </div>
@@ -266,7 +266,7 @@ function LegacyPreviewBlock({ preview }: { preview: LegacyMigrationPreview }) {
         </p>
       )}
 
-      <p className="font-medium text-emerald-700">
+      <p className="font-medium text-success">
         Merge will add records that don't already exist. Existing local data is preserved.
       </p>
     </div>
@@ -798,13 +798,13 @@ export default function BackupPage() {
                   className={cn(
                     "flex cursor-pointer items-start gap-3 rounded-lg border p-3",
                     restoreMode === "merge"
-                      ? "border-emerald-500/50 bg-emerald-500/5"
+                      ? "border-success/50 bg-success/5"
                       : "border-border hover:bg-muted/40"
                   )}
                 >
                   <RadioGroupItem value="merge" className="mt-0.5" />
                   <span>
-                    <span className="block text-sm font-medium text-emerald-700">Merge / Import (recommended)</span>
+                    <span className="block text-sm font-medium text-success">Merge / Import (recommended)</span>
                     <span className="block text-xs text-muted-foreground">
                       Adds backup records that don't already exist on this device. Your existing data, transactions,
                       users, and shop profile are kept unchanged.
@@ -816,13 +816,13 @@ export default function BackupPage() {
                   className={cn(
                     "flex cursor-pointer items-start gap-3 rounded-lg border p-3",
                     restoreMode === "replace"
-                      ? "border-red-500/60 bg-red-500/5"
+                      ? "border-destructive/60 bg-destructive/5"
                       : "border-border hover:bg-muted/40"
                   )}
                 >
                   <RadioGroupItem value="replace" className="mt-0.5" />
                   <span>
-                    <span className="block text-sm font-medium text-red-700">Replace All Data (advanced)</span>
+                    <span className="block text-sm font-medium text-destructive">Replace All Data (advanced)</span>
                     <span className="block text-xs text-muted-foreground">
                       Deletes all current local data first, then restores this backup completely — including users and
                       shop settings from the backup.
@@ -834,8 +834,8 @@ export default function BackupPage() {
               {restoreMode === "merge" && preview && <PreviewBlock preview={preview} />}
 
               {restoreMode === "replace" && (
-                <div className="rounded-lg border border-red-500/50 bg-red-500/10 p-3 text-xs">
-                  <p className="flex items-start gap-2 font-medium text-red-700">
+                <div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 text-xs">
+                  <p className="flex items-start gap-2 font-medium text-destructive">
                     <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
                     WARNING: Replace All Data will permanently erase ALL current local data on this device and replace it
                     with the backup. This cannot be undone.

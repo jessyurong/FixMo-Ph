@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
+import { EmptyState, TableSkeletonRows } from "@/components/page";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ArrowDownToLine, ArrowUpFromLine, Smartphone } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -60,7 +61,7 @@ export default function GcashDrawerPage() {
       <div className="flex items-center justify-between shrink-0">
         <h1 className="text-2xl font-bold tracking-tight text-primary">GCash Drawer</h1>
         <div className="flex gap-2">
-          <Button onClick={() => setModalType("deposit")} className="gap-2 bg-blue-600 hover:bg-blue-700">
+          <Button onClick={() => setModalType("deposit")} className="gap-2 bg-info text-info-foreground hover:bg-info/90">
             <ArrowDownToLine className="h-4 w-4" /> Deposit
           </Button>
           <Button onClick={() => setModalType("withdraw")} variant="destructive" className="gap-2">
@@ -71,11 +72,11 @@ export default function GcashDrawerPage() {
 
       <Card className="bg-card shrink-0">
         <CardContent className="p-8 flex items-center justify-center flex-col gap-2">
-          <Smartphone className="h-8 w-8 text-blue-500 mb-2" />
+          <Smartphone className="mb-2 h-8 w-8 text-info" />
           <h2 className="text-sm font-bold text-muted-foreground uppercase tracking-widest">
             GCash Balance
           </h2>
-          <div className="text-5xl font-black text-blue-500 tracking-tight">
+          <div className="text-5xl font-black tracking-tight text-info">
             {isLoading ? "..." : formatCurrency(drawer?.balance || 0)}
           </div>
         </CardContent>
@@ -99,13 +100,11 @@ export default function GcashDrawerPage() {
               </TableHeader>
               <TableBody>
                 {isLoading ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8">Loading...</TableCell>
-                  </TableRow>
+                  <TableSkeletonRows columns={5} />
                 ) : !drawer?.entries?.length ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">
-                      No GCash activity found
+                    <TableCell colSpan={5} className="p-0">
+                      <EmptyState icon={Smartphone} title="No GCash activity found" className="py-8" />
                     </TableCell>
                   </TableRow>
                 ) : (
@@ -115,7 +114,7 @@ export default function GcashDrawerPage() {
                       <TableCell>
                         <Badge
                           variant={entry.type === "sale" ? "default" : entry.type === "deposit" ? "secondary" : "destructive"}
-                          className={entry.type === "deposit" ? "bg-blue-600 hover:bg-blue-700 text-white" : entry.type === "sale" ? "bg-blue-500 hover:bg-blue-600" : ""}
+                          className={entry.type === "deposit" ? "bg-info text-info-foreground hover:bg-info/90" : entry.type === "sale" ? "bg-info/80 text-info-foreground hover:bg-info/70" : ""}
                         >
                           {entry.type.toUpperCase()}
                         </Badge>
@@ -123,7 +122,7 @@ export default function GcashDrawerPage() {
                       <TableCell>{entry.note || "-"}</TableCell>
                       <TableCell
                         className={`text-right font-bold ${
-                          entry.type === "withdraw" ? "text-destructive" : "text-blue-500"
+                          entry.type === "withdraw" ? "text-destructive" : "text-info"
                         }`}
                       >
                         {entry.type === "withdraw" ? "-" : "+"}
@@ -171,7 +170,7 @@ export default function GcashDrawerPage() {
             <Button
               onClick={handleAction}
               disabled={deposit.isPending || withdraw.isPending}
-              className={modalType === "deposit" ? "bg-blue-600 hover:bg-blue-700" : ""}
+              className={modalType === "deposit" ? "bg-info text-info-foreground hover:bg-info/90" : ""}
               variant={modalType === "deposit" ? "default" : "destructive"}
             >
               Confirm {modalType === "deposit" ? "Deposit" : "Withdrawal"}

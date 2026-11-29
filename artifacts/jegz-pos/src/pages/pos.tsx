@@ -1203,10 +1203,11 @@ export default function PosPage() {
 
           <CardContent className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden">
             {cart.length === 0 ? (
-              <div className="flex min-h-[240px] flex-col items-center justify-center gap-2 text-center text-sm text-muted-foreground">
-                <ShoppingCart className="h-6 w-6 text-muted-foreground" />
-                Your cart is empty
-              </div>
+              <EmptyState
+                icon={ShoppingCart}
+                title="Your cart is empty"
+                className="min-h-[240px] gap-2 text-sm text-muted-foreground"
+              />
             ) : (
               <>
                 <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
@@ -1769,17 +1770,17 @@ export default function PosPage() {
                   <div className="flex justify-between"><span>Cash received</span><span>{formatCurrency(receipt.cashReceived)}</span></div>
                 )}
                 {typeof receipt.change === "number" && (
-                  <div className="flex justify-between"><span>Change</span><span className="font-medium text-green-600">{formatCurrency(receipt.change)}</span></div>
+                  <div className="flex justify-between"><span>Change</span><span className="font-medium text-success">{formatCurrency(receipt.change)}</span></div>
                 )}
                 {receipt.remainingBalance > 0 && (
-                  <div className="flex justify-between"><span>Remaining balance</span><span className="font-medium text-amber-600">{formatCurrency(receipt.remainingBalance)}</span></div>
+                  <div className="flex justify-between"><span>Remaining balance</span><span className="font-medium text-warning">{formatCurrency(receipt.remainingBalance)}</span></div>
                 )}
               </div>
 
               <div className="flex flex-col gap-3">
                 <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-border/70 bg-background/40 px-3 py-4 text-center">
                   <p className="text-sm font-semibold text-foreground">Scan to track your repair status</p>
-                  <div className="rounded-lg bg-white p-2">
+                  <div className="rounded-lg bg-qr-surface p-2">
                     <QRCodeSVG
                       value={receiptTrackUrl}
                       size={150}

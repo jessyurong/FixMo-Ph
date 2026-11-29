@@ -617,7 +617,9 @@ const displayData = filtered || [];
                       </li>
                     ))}
                     {(section.data || []).length === 0 && (
-                      <li className="px-4 py-2 text-xs text-muted-foreground">No data</li>
+                      <li>
+                        <EmptyState title="No data" className="py-2 text-xs" />
+                      </li>
                     )}
                   </ul>
                 </div>
@@ -650,7 +652,7 @@ const displayData = filtered || [];
                 {completeTx.amountPaid ? (
                   <div className="flex justify-between">
                     <span>Already paid (deposits)</span>
-                    <span className="font-semibold text-blue-600">{formatCurrency(completeTx.amountPaid)}</span>
+                    <span className="font-semibold text-info">{formatCurrency(completeTx.amountPaid)}</span>
                   </div>
                 ) : null}
                 <div className="flex justify-between border-t border-dashed pt-1">
@@ -683,7 +685,7 @@ const displayData = filtered || [];
                     autoFocus
                   />
                   {completeCashReceived > 0 && (
-                    <div className={`text-sm font-semibold ${changeAmount >= 0 ? "text-green-600" : "text-destructive"}`}>
+                    <div className={`text-sm font-semibold ${changeAmount >= 0 ? "text-success" : "text-destructive"}`}>
                       {changeAmount >= 0 ? `Change: ${formatCurrency(changeAmount)}` : `Short by: ${formatCurrency(Math.abs(changeAmount))}`}
                     </div>
                   )}
@@ -726,7 +728,7 @@ const displayData = filtered || [];
                   <span>Total</span><span className="font-semibold">{formatCurrency(depositTx.total || 0)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Paid so far</span><span className="font-semibold text-blue-600">{formatCurrency(depositTx.amountPaid || 0)}</span>
+                  <span>Paid so far</span><span className="font-semibold text-info">{formatCurrency(depositTx.amountPaid || 0)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Remaining</span><span className="font-semibold text-destructive">{formatCurrency(depositTx.remainingBalance ?? 0)}</span>
@@ -842,7 +844,7 @@ const displayData = filtered || [];
                 <div className="flex justify-between"><span>Amount paid</span><span>{formatCurrency(detailsTx.amountPaid || 0)}</span></div>
                 <div className="flex justify-between"><span>Remaining</span><span className={detailsTx.remainingBalance && detailsTx.remainingBalance > 0 ? "text-destructive font-medium" : ""}>{formatCurrency(detailsTx.remainingBalance ?? 0)}</span></div>
                 {isCompletedTxn(detailsTx) && (
-                  <div className="flex justify-between"><span>Profit</span><span className="text-green-600 font-medium">{formatCurrency(detailsTx.profit || 0)}</span></div>
+                  <div className="flex justify-between"><span>Profit</span><span className="font-medium text-success">{formatCurrency(detailsTx.profit || 0)}</span></div>
                 )}
               </div>
 

@@ -9,6 +9,7 @@ import { legacyTrackingPageUrl, trackingPageUrl } from "./tracking-config";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QRCodeSVG } from "qrcode.react";
+import { PRINT_THEME_CSS } from "./print-theme";
 
 /**
  * Printing support for receipts and job slips.
@@ -208,30 +209,31 @@ function buildPrintHtml(
     <meta charset="utf-8"/>
     <title>${brandName} — ${docTitle} ${escHtml(source.jobNumber || "")}</title>
     <style>
+      ${PRINT_THEME_CSS}
       * { box-sizing: border-box; }
-      body { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: #111; margin: 0; padding: 16px; background: #fff; }
+      body { font-family: Arial, Helvetica, sans-serif; font-size: 13px; color: var(--print-fg); margin: 0; padding: 16px; background: var(--print-paper); }
       .sheet { max-width: 420px; margin: 0 auto; }
-      .header { text-align: center; border-bottom: 2px solid #111; padding-bottom: 10px; margin-bottom: 12px; }
+      .header { text-align: center; border-bottom: 2px solid var(--print-fg); padding-bottom: 10px; margin-bottom: 12px; }
       .header h1 { font-size: 17px; margin: 0 0 2px; letter-spacing: 0.5px; }
-      .header .brandline { font-size: 11px; color: #444; line-height: 1.5; }
+      .header .brandline { font-size: 11px; color: var(--print-muted); line-height: 1.5; }
       .doctitle { text-align: center; font-size: 13px; font-weight: bold; letter-spacing: 2px; margin: 4px 0 8px; }
-      .badge { display: inline-block; border: 1px solid #111; padding: 1px 8px; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
+      .badge { display: inline-block; border: 1px solid var(--print-fg); padding: 1px 8px; font-size: 11px; font-weight: bold; letter-spacing: 1px; }
       .meta { margin-bottom: 10px; }
       .kv { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; padding: 2px 0; }
-      .kv.section { border-top: 1px dashed #aaa; margin-top: 4px; padding-top: 4px; }
+      .kv.section { border-top: 1px dashed var(--print-faint); margin-top: 4px; padding-top: 4px; }
       table.items { width: 100%; border-collapse: collapse; margin: 8px 0; }
-      table.items th { border-top: 1px solid #111; border-bottom: 1px solid #111; padding: 4px 6px; font-size: 11px; text-align: left; }
-      table.items td { padding: 4px 6px; font-size: 12px; border-bottom: 1px solid #eee; vertical-align: top; }
+      table.items th { border-top: 1px solid var(--print-fg); border-bottom: 1px solid var(--print-fg); padding: 4px 6px; font-size: 11px; text-align: left; }
+      table.items td { padding: 4px 6px; font-size: 12px; border-bottom: 1px solid var(--print-border); vertical-align: top; }
       .totals { width: 100%; font-size: 12px; }
-      .totals .grand { border-top: 2px solid #111; font-size: 14px; font-weight: bold; }
-      .tag { display: inline-block; font-size: 9px; font-weight: bold; letter-spacing: 0.5px; border: 1px solid #888; border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: middle; }
-      .footnote { margin-top: 8px; padding-top: 6px; border-top: 1px dashed #aaa; font-size: 10px; color: #333; line-height: 1.5; }
-      .signoff { margin-top: 14px; display: flex; justify-content: space-between; font-size: 11px; color: #333; }
-      .signoff .sig { border-top: 1px solid #111; padding-top: 2px; }
-      .track-qr { margin-top: 14px; padding-top: 8px; border-top: 1px dashed #aaa; text-align: center; }
+      .totals .grand { border-top: 2px solid var(--print-fg); font-size: 14px; font-weight: bold; }
+      .tag { display: inline-block; font-size: 9px; font-weight: bold; letter-spacing: 0.5px; border: 1px solid var(--print-faint); border-radius: 3px; padding: 0 4px; margin-left: 4px; vertical-align: middle; }
+      .footnote { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--print-faint); font-size: 10px; color: var(--print-muted); line-height: 1.5; }
+      .signoff { margin-top: 14px; display: flex; justify-content: space-between; font-size: 11px; color: var(--print-muted); }
+      .signoff .sig { border-top: 1px solid var(--print-fg); padding-top: 2px; }
+      .track-qr { margin-top: 14px; padding-top: 8px; border-top: 1px dashed var(--print-faint); text-align: center; }
       .track-qr-title { font-size: 11px; font-weight: bold; margin-bottom: 5px; }
       .track-qr svg { display: block; width: 150px; height: 150px; margin: 0 auto; }
-      .track-qr-url { margin-top: 4px; font-size: 9px; color: #333; word-break: break-all; }
+      .track-qr-url { margin-top: 4px; font-size: 9px; color: var(--print-muted); word-break: break-all; }
       @media print {
         body { padding: 0; }
         .btn { display: none !important; }
@@ -265,7 +267,7 @@ function buildPrintHtml(
 
       <table class="items">
         <thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th align="right">Amount</th></tr></thead>
-        <tbody>${itemRows || `<tr><td colspan="4" style="color:#888;">No items</td></tr>`}</tbody>
+        <tbody>${itemRows || `<tr><td colspan="4" style="color:var(--print-faint);">No items</td></tr>`}</tbody>
       </table>
 
       <div class="totals">
