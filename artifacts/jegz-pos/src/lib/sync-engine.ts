@@ -1282,7 +1282,7 @@ export async function getSyncStatus(): Promise<{
   online: boolean;
   pending: number;
   trackingPending: number;
-  hasShopCredentials: boolean;
+  hasSyncKey: boolean;
   authError: string | null;
   authCheckedAt: string | null;
   lastSyncedAt: string | null;
@@ -1294,13 +1294,13 @@ export async function getSyncStatus(): Promise<{
     metaValue(LAST_SYNC_KEY),
     localDb.syncOutbox.orderBy('updatedAt').reverse().first(),
   ]);
-  const auth = getShopAuthSnapshot();
+  const auth = await getShopAuthSnapshot();
   return {
     configured: isSupabaseConfigured(),
     online: typeof navigator === 'undefined' ? true : navigator.onLine,
     pending,
     trackingPending,
-    hasShopCredentials: auth.hasCredentials,
+    hasSyncKey: auth.hasCredentials,
     authError: auth.lastError,
     authCheckedAt: auth.lastFailureAt || auth.lastSuccessAt,
     lastSyncedAt: typeof lastSyncedAt === 'string' ? lastSyncedAt : null,

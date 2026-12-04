@@ -1,6 +1,11 @@
 /**
  * Shared authenticated Supabase client for shop-side writes.
  *
+ * The shop login is no longer embedded in the client bundle. Instead, the app
+ * asks a same-origin server endpoint (`/api/shop-session`) to exchange the
+ * admin-managed sync key for a Supabase session. The password stays on the
+ * server; the browser only receives short-lived tokens.
+ *
  * The public tracking page uses an anonymous client; the POS uses one shared
  * shop session so token refresh is not raced between modules.
  */
@@ -8,14 +13,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import {
   SUPABASE_ANON_KEY,
-  SUPABASE_SHOP_EMAIL,
-  SUPABASE_SHOP_PASSWORD,
   SUPABASE_URL,
-  hasShopSyncCredentials,
   isSupabaseConfigured,
 } from './tracking-config';
+import { getSyncKey } from './sync-key';
 
 const AUTH_FAILURE_BACKOFF_MS = 30_000;
+const SHOP_SESSION_ENDPOINT = '/api/shop-session';
 
 let shopClient: SupabaseClient | null = null;
 let lastAuthFailureAt = 0;
@@ -36,7 +40,49 @@ function getShopClient(): SupabaseClient {
   return shopClient;
 }
 
-/** Use the persisted shop session, or sign in with the dedicated shop account. */
+interface ShopSessionTokens {
+  access_token: string;
+  refresh_token: string;
+}
+
+async function requestShopSession(syncKey: string): Promise<ShopSessionTokens> {
+  let response: Response;
+  try {
+    response = await fetch(SHOP_SESSION_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-sync-key': syncKey,
+      },
+    });
+  } catch {
+    throw new Error('Could not reach the sync server. Check your connection.');
+  }
+
+  let body: Record<string, unknown> | null = null;
+  try {
+    body = (await response.json()) as Record<string, unknown>;
+  } catch {
+    body = null;
+  }
+
+  if (!response.ok) {
+    const message =
+      typeof body?.error === 'string' ? body.error : `Sync server returned ${response.status}`;
+    throw new Error(message);
+  }
+
+  if (typeof body?.access_token !== 'string' || typeof body?.refresh_token !== 'string') {
+    throw new Error('Sync server returned an invalid session.');
+  }
+
+  return {
+    access_token: body.access_token,
+    refresh_token: body.refresh_token,
+  };
+}
+
+/** Use the persisted shop session, or trade the sync key for a fresh one. */
 export async function getAuthenticatedShopClient(force = false): Promise<SupabaseClient> {
   if (!isSupabaseConfigured()) {
     throw new Error('Supabase is not configured');
@@ -58,24 +104,42 @@ export async function getAuthenticatedShopClient(force = false): Promise<Supabas
     return client;
   }
 
-  if (!hasShopSyncCredentials()) {
-    throw new Error('Missing VITE_SUPABASE_SHOP_EMAIL / VITE_SUPABASE_SHOP_PASSWORD');
-  }
-
-  const { error: signInError } = await client.auth.signInWithPassword({
-    email: SUPABASE_SHOP_EMAIL,
-    password: SUPABASE_SHOP_PASSWORD,
-  });
-  if (signInError) {
+  const syncKey = await getSyncKey();
+  if (!syncKey) {
+    const missing =
+      'Sync key is not set on this device. An admin can add it in Settings → Cloud sync.';
     lastAuthFailureAt = Date.now();
-    lastAuthError = signInError.message;
-    throw signInError;
+    lastAuthError = missing;
+    throw new Error(missing);
   }
 
+  try {
+    const tokens = await requestShopSession(syncKey);
+    const { error: sessionError } = await client.auth.setSession(tokens);
+    if (sessionError) throw sessionError;
+    lastAuthFailureAt = 0;
+    lastAuthSuccessAt = Date.now();
+    lastAuthError = '';
+    return client;
+  } catch (sessionError) {
+    lastAuthFailureAt = Date.now();
+    lastAuthError = supabaseErrorMessage(sessionError);
+    throw sessionError;
+  }
+}
+
+/** Drop the cached session so the next sync exchanges the sync key again. */
+export async function resetShopSession(): Promise<void> {
+  if (isSupabaseConfigured()) {
+    try {
+      const client = getShopClient();
+      await client.auth.signOut({ scope: 'local' });
+    } catch {
+      // Best-effort; a stale session will be replaced on the next sign-in.
+    }
+  }
   lastAuthFailureAt = 0;
-  lastAuthSuccessAt = Date.now();
   lastAuthError = '';
-  return client;
 }
 
 export interface ShopAuthSnapshot {
@@ -87,10 +151,11 @@ export interface ShopAuthSnapshot {
 }
 
 /** Last known shop-login state for the Settings diagnostics card. */
-export function getShopAuthSnapshot(): ShopAuthSnapshot {
+export async function getShopAuthSnapshot(): Promise<ShopAuthSnapshot> {
+  const syncKey = await getSyncKey();
   return {
     configured: isSupabaseConfigured(),
-    hasCredentials: hasShopSyncCredentials(),
+    hasCredentials: Boolean(syncKey),
     lastError: lastAuthError || null,
     lastFailureAt: lastAuthFailureAt ? new Date(lastAuthFailureAt).toISOString() : null,
     lastSuccessAt: lastAuthSuccessAt ? new Date(lastAuthSuccessAt).toISOString() : null,

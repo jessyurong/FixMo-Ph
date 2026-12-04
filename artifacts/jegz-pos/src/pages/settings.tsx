@@ -45,6 +45,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/lib/auth-context";
 import { getSyncStatus, syncNow } from "@/lib/sync-engine";
+import { clearSyncKey, getSyncKey, setSyncKey } from "@/lib/sync-key";
+import { resetShopSession } from "@/lib/supabase-shop";
 import {
   DEFAULT_SHOP_NAME,
   normalizeLegacyReceiptFooter,
@@ -478,8 +480,13 @@ export default function SettingsPage() {
 
 function CloudSyncSection() {
   const { toast } = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
   const [status, setStatus] = useState<Awaited<ReturnType<typeof getSyncStatus>> | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [syncKeyInput, setSyncKeyInput] = useState("");
+  const [syncKeyLoaded, setSyncKeyLoaded] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
 
   const refresh = async () => {
     try {
@@ -501,6 +508,20 @@ function CloudSyncSection() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const key = await getSyncKey();
+      if (!cancelled) {
+        setSyncKeyInput(key);
+        setSyncKeyLoaded(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const runSync = async () => {
     setSyncing(true);
     try {
@@ -511,6 +532,40 @@ function CloudSyncSection() {
     } finally {
       setSyncing(false);
       await refresh();
+    }
+  };
+
+  const saveSyncKey = async () => {
+    const value = syncKeyInput.trim();
+    if (!value) {
+      toast({ title: "Enter a sync key first", variant: "destructive" });
+      return;
+    }
+    setSavingKey(true);
+    try {
+      await setSyncKey(value);
+      await resetShopSession();
+      await refresh();
+      toast({ title: "Sync key saved", description: "This device can now request a shop session." });
+    } catch (error) {
+      toast({ title: errorMessage(error, "Could not save sync key"), variant: "destructive" });
+    } finally {
+      setSavingKey(false);
+    }
+  };
+
+  const removeSyncKey = async () => {
+    setSavingKey(true);
+    try {
+      await clearSyncKey();
+      await resetShopSession();
+      setSyncKeyInput("");
+      await refresh();
+      toast({ title: "Sync key removed" });
+    } catch (error) {
+      toast({ title: errorMessage(error, "Could not remove sync key"), variant: "destructive" });
+    } finally {
+      setSavingKey(false);
     }
   };
 
@@ -540,13 +595,13 @@ function CloudSyncSection() {
           </Alert>
         ) : (
           <>
-            {!status.hasShopCredentials ? (
+            {!status.hasSyncKey ? (
               <Alert>
                 <Cloud className="h-4 w-4" />
-                <AlertTitle>Shop login is not configured</AlertTitle>
+                <AlertTitle>Shop sync key is not set</AlertTitle>
                 <AlertDescription>
-                  Set <code>VITE_SUPABASE_SHOP_EMAIL</code> and <code>VITE_SUPABASE_SHOP_PASSWORD</code> in
-                  Vercel, then redeploy. Without them, changes stay queued on this device.
+                  An admin can paste the shop sync key below. It is stored on this device only and
+                  never shipped in the app bundle. Without it, changes stay queued on this device.
                 </AlertDescription>
               </Alert>
             ) : status.authError ? (
@@ -554,11 +609,44 @@ function CloudSyncSection() {
                 <AlertTriangle className="h-4 w-4" />
                 <AlertTitle>Supabase shop login failed</AlertTitle>
                 <AlertDescription className="break-words">
-                  {status.authError}. Create or reset the dedicated shop user in Supabase →
-                  Authentication → Users (enable “Auto Confirm User”), make sure the Vercel
-                  email/password match, then redeploy.
+                  {status.authError}. Check the sync key below and confirm the server-side{" "}
+                  <code>SUPABASE_SHOP_EMAIL</code> / <code>SUPABASE_SHOP_PASSWORD</code> env vars in
+                  Vercel, then redeploy.
                 </AlertDescription>
               </Alert>
+            ) : null}
+            {isAdmin ? (
+              <div className="space-y-3 rounded-lg border p-4">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="h-4 w-4 text-muted-foreground" />
+                  <p className="text-sm font-medium">Shop sync key</p>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Paste the same value set as <code>SYNC_KEY</code> in Vercel. It stays on this
+                  device and is exchanged for a shop session by <code>/api/shop-session</code>.
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Input
+                    type="password"
+                    autoComplete="off"
+                    value={syncKeyInput}
+                    onChange={(event) => setSyncKeyInput(event.target.value)}
+                    placeholder="Paste the sync key"
+                    disabled={!syncKeyLoaded || savingKey}
+                    className="sm:max-w-sm"
+                  />
+                  <div className="flex gap-2">
+                    <Button onClick={saveSyncKey} disabled={!syncKeyLoaded || savingKey} className="gap-2">
+                      {savingKey ? "Saving..." : <><Save className="h-4 w-4" /> Save key</>}
+                    </Button>
+                    {syncKeyInput ? (
+                      <Button variant="outline" onClick={removeSyncKey} disabled={savingKey} className="gap-2">
+                        <Trash2 className="h-4 w-4" /> Remove
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
             ) : null}
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-lg border p-3">

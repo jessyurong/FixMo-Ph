@@ -21,6 +21,7 @@
  */
 
 import { localDb, LOCAL_TABLES } from './local-db';
+import { SYNC_KEY_META } from './sync-key';
 import { jobNumberSequence } from './job-number';
 import { normalizeStatus, paymentStatusFor, ensureJobNumbers, normalizeServiceCatalog } from './offline-data-services';
 import { writeFileToStorageFolder } from './storage-folder';
@@ -161,7 +162,11 @@ export async function exportBackup(): Promise<Blob> {
     // Export each table
     for (const table of LOCAL_TABLES) {
       const tableData = await (localDb as any)[table].toArray();
-      backup.data[table] = tableData;
+      // Never export the device-local shop sync key.
+      backup.data[table] =
+        table === 'meta'
+          ? tableData.filter((row: { key?: string }) => row?.key !== SYNC_KEY_META)
+          : tableData;
 
       // Update metadata
       if (table === 'products') backup.metadata.productCount = tableData.length;

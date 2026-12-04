@@ -14,18 +14,24 @@ This app now supports **customer-safe, realtime cross-device tracking** via Supa
 Create/update `.env` in `artifacts/jegz-pos/` (or your host's env):
 
 ```env
+# Public (shipped in the browser bundle)
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-VITE_SUPABASE_SHOP_EMAIL=tracking-shop@yourdomain.com
-VITE_SUPABASE_SHOP_PASSWORD=strong-password
 VITE_SUPABASE_SHOP_ID=fixmo-ph
 # Optional: set when deployed behind a custom domain/subpath
 # VITE_PUBLIC_URL=https://your-domain.com
+
+# Server-only (NO VITE_ prefix — used by /api/shop-session)
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+SUPABASE_SHOP_EMAIL=tracking-shop@yourdomain.com
+SUPABASE_SHOP_PASSWORD=strong-password
+SYNC_KEY=a-long-random-string
 ```
 
 Notes:
 - The **anon key** is exposed to the browser but protected by RLS (anon can only read one row when `x-tracking-token` header matches).
-- The shop auth session is stored in `localStorage` (`fixmo-tracking-shop-auth`) and used only for inserts/updates.
+- The shop password lives only on the server. The browser trades the admin-entered `SYNC_KEY` for a session at `/api/shop-session`, then stores the session in `localStorage` (`fixmo-tracking-shop-auth`).
 - Without these values, tracking still works **on the shop device** (local IndexedDB + legacy `/track?ticket=`) and QR codes fall back to the legacy link.
 
 ## 3) How it works

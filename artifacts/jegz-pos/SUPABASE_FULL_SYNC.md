@@ -20,22 +20,28 @@ Then create/confirm one dedicated shop auth user:
 
 **Authentication → Users → Add user** → enable **Auto Confirm User**.
 
-Use that same user for `VITE_SUPABASE_SHOP_EMAIL` / `VITE_SUPABASE_SHOP_PASSWORD`. The anon key does not need any extra grants: only `authenticated` can read/write the shop tables, and anonymous visitors can only read one tracking row when they know its exact token.
+Use that same user for the server-only `SUPABASE_SHOP_EMAIL` / `SUPABASE_SHOP_PASSWORD` variables. Those are read by the `/api/shop-session` broker and never shipped to the browser. The anon key does not need any extra grants: only `authenticated` can read/write the shop tables, and anonymous visitors can only read one tracking row when they know its exact token.
 
 ## 2) Environment variables
 
 Set these in `.env` locally and in your host (Vercel → Project → Settings → Environment Variables → **Production**):
 
 ```env
+# Public (shipped in the browser bundle)
 VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
-VITE_SUPABASE_SHOP_EMAIL=your-shop-login@example.com
-VITE_SUPABASE_SHOP_PASSWORD=your-strong-password
 VITE_SUPABASE_SHOP_ID=fixmo-ph
 VITE_PUBLIC_URL=https://your-deployed-domain.com
+
+# Server-only (NO VITE_ prefix — used by /api/shop-session)
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+SUPABASE_SHOP_EMAIL=your-shop-login@example.com
+SUPABASE_SHOP_PASSWORD=your-strong-password
+SYNC_KEY=a-long-random-string
 ```
 
-**Redeploy after changing these values.** Vite embeds `VITE_*` variables at build time, so editing them in Vercel without a new deployment does not update the live app.
+**Redeploy after changing these values.** Vite embeds `VITE_*` variables at build time, so editing them in Vercel without a new deployment does not update the live app. After deploy, sign in as admin → **Settings → Cloud sync** → paste `SYNC_KEY` once per device.
 
 ## 3) What syncs
 

@@ -147,25 +147,35 @@ cp artifacts/jegz-pos/.env.example artifacts/jegz-pos/.env
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
-| `VITE_SUPABASE_URL` | For sync | Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | For sync | Supabase anon/public key |
-| `VITE_SUPABASE_SHOP_EMAIL` | For sync | Dedicated shop auth user |
-| `VITE_SUPABASE_SHOP_PASSWORD` | For sync | Shop auth user password |
+| `VITE_SUPABASE_URL` | For sync | Supabase project URL (public) |
+| `VITE_SUPABASE_ANON_KEY` | For sync | Supabase anon/public key (public) |
 | `VITE_SUPABASE_SHOP_ID` | No | Shared shop scope (default `fixmo-ph`) |
 | `VITE_PUBLIC_URL` | No | Public origin used in printed QR codes |
 | `VITE_PUBLIC_SHOP_CONTACT` | No | Contact shown on the tracking page |
 | `VITE_PUBLIC_SHOP_ADDRESS` | No | Address shown on the tracking page |
 
+Server-only variables (no `VITE_` prefix — these stay on the server and are used by `/api/shop-session`):
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `SUPABASE_URL` | For sync | Supabase project URL |
+| `SUPABASE_ANON_KEY` | For sync | Supabase anon key |
+| `SUPABASE_SHOP_EMAIL` | For sync | Dedicated shop auth user |
+| `SUPABASE_SHOP_PASSWORD` | For sync | Shop auth user password |
+| `SYNC_KEY` | For sync | Long random key an admin pastes once per device in Settings → Cloud sync |
+
 Without Supabase variables the app still runs fully offline; only cross-device sync and public tracking are disabled.
 
-> Vite embeds `VITE_*` values at build time. After changing env vars in your host, redeploy the app. Do not put server secrets in `VITE_*`; treat the shipped bundle as public and rely on Supabase Row Level Security.
+> Vite embeds `VITE_*` values at build time. After changing env vars in your host, redeploy the app. Never put the shop password in a `VITE_*` variable: the browser bundle is public. The shop password is exchanged for a short-lived session by the serverless `/api/shop-session` broker, gated by `SYNC_KEY`.
 
 ### Supabase setup
 
 1. Run `artifacts/jegz-pos/supabase/tracking.sql` in the Supabase SQL editor.
 2. Run `artifacts/jegz-pos/supabase/full_sync.sql`.
 3. Create a shop auth user with **Auto Confirm User** enabled.
-4. Set the env vars above and redeploy.
+4. Disable public sign-ups (Authentication → Sign In / Providers → Email) and scope RLS to that shop user.
+5. Set the public `VITE_*` vars plus the server-only vars above, then redeploy.
+6. In the app, sign in as admin → **Settings → Cloud sync** → paste `SYNC_KEY` on each device.
 
 Full instructions: [`SUPABASE_FULL_SYNC.md`](./artifacts/jegz-pos/SUPABASE_FULL_SYNC.md) and [`SUPABASE_TRACKING.md`](./artifacts/jegz-pos/SUPABASE_TRACKING.md).
 
