@@ -481,6 +481,7 @@
     height: 100%;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
   }
 
   body {
@@ -490,6 +491,7 @@
     min-height: 100%;
     margin: 0;
     overflow-x: hidden;
+    overscroll-behavior-y: none;
   }
 
   #root {
@@ -574,4 +576,29 @@
    wrapper to block so `w-full`, truncation and padding stay inside the card. */
 [data-radix-scroll-area-viewport] > div {
   display: block !important;
+}
+
+/* ─── Mobile ergonomics ─────────────────────────────────────────────────────
+   iOS Safari zooms the whole page when a focused field is smaller than 16px.
+   The component classes use `text-base sm:text-sm`; this is a defensive net
+   for any raw <input>/<select>/<textarea> rendered outside those primitives. */
+@media (max-width: 639px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Display cutouts / home indicator. Used by the mobile shell and POS bars. */
+@layer utilities {
+  .pt-safe {
+    padding-top: env(safe-area-inset-top);
+  }
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .h-safe-top {
+    height: env(safe-area-inset-top);
+  }
 }

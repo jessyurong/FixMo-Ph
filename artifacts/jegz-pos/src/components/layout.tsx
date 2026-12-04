@@ -267,7 +267,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width,transform] duration-300 lg:static lg:translate-x-0",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground pt-safe transition-[width,transform] duration-300 lg:static lg:translate-x-0",
           mobileOpen ? "translate-x-0" : "-translate-x-full",
           collapsed ? "lg:w-[68px]" : "lg:w-60",
         )}
@@ -492,7 +492,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* User + Sync + Clock */}
-        <div className="shrink-0 border-t border-sidebar-border p-2">
+        <div className="shrink-0 border-t border-sidebar-border p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <div
             className={cn(
               "flex items-center gap-2 rounded-lg px-1.5 py-1.5",
@@ -560,7 +560,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {/* Mobile top bar */}
-        <div className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 backdrop-blur lg:hidden">
+        <div className="sticky top-0 z-20 flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-background/90 px-3 pt-safe backdrop-blur lg:hidden">
           <Button
             variant="ghost"
             size="icon"
@@ -601,7 +601,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         <div
           className={cn(
-            "min-h-0 flex-1 p-4 sm:p-6 lg:p-7",
+            "min-h-0 flex-1 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-6 lg:p-7 lg:pb-7",
             location === "/pos" ? "overflow-hidden" : "overflow-auto",
           )}
         >

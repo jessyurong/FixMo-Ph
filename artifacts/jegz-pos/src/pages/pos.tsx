@@ -46,6 +46,11 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog";
+import {
+  Sheet,
+  SheetContent,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -112,6 +117,201 @@ const OPEN_JOB_KEY = "jegz_open_job";
 /** Handoff key written by the Pre-Orders page when a arrived order is checked out. */
 const CHECKOUT_PREORDER_KEY = "jegz_checkout_preorder";
 
+type CartContentsProps = {
+  cart: CartItem[];
+  totalItems: number;
+  subtotal: number;
+  hasPreOrder: boolean;
+  applyPreOrderMarkup: boolean;
+  preOrderMarkup: number;
+  onUpdateQuantity: (
+    id: string | number,
+    type: "service" | "product",
+    change: number,
+    isPreOrder: boolean,
+  ) => void;
+  onRemove: (
+    id: string | number,
+    type: "service" | "product",
+    isPreOrder: boolean,
+  ) => void;
+  onCheckout: () => void;
+  onPreOrder: () => void;
+};
+
+/**
+ * Shared cart body so the desktop side card and the mobile bottom sheet render
+ * the exact same line items and totals.
+ */
+function CartContents({
+  cart,
+  totalItems,
+  subtotal,
+  hasPreOrder,
+  applyPreOrderMarkup,
+  preOrderMarkup,
+  onUpdateQuantity,
+  onRemove,
+  onCheckout,
+  onPreOrder,
+}: CartContentsProps) {
+  if (cart.length === 0) {
+    return (
+      <EmptyState
+        icon={ShoppingCart}
+        title="Your cart is empty"
+        description="Tap a service or product to add it."
+        className="min-h-[220px] gap-2 text-sm text-muted-foreground"
+      />
+    );
+  }
+
+  return (
+    <>
+      <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
+        {cart.map((item) => (
+          <div
+            key={`${item.type}-${item.id}-${item.isPreOrder ? "po" : "std"}`}
+            className="p-3"
+          >
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="truncate text-sm font-medium">{item.name}</p>
+                  {item.isPreOrder && <Badge variant="info">PRE-ORDER</Badge>}
+                  {item.isCustom && !item.savedToList && (
+                    <Badge variant="secondary">CUSTOM</Badge>
+                  )}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {item.type === "service" ? "Service" : "Product"} ·{" "}
+                  {formatCurrency(item.price)}
+                </p>
+                {item.isPreOrder && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Base {formatCurrency(item.basePrice ?? item.price)}
+                    {Number(item.markupPercentage || 0) > 0 ? (
+                      <>
+                        {" "}
+                        · +{item.markupPercentage}% markup (
+                        <span className="font-medium text-primary">
+                          +{formatCurrency(item.markupAmount ?? 0)}
+                        </span>
+                        )
+                      </>
+                    ) : (
+                      <> · no markup</>
+                    )}
+                  </p>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-9 w-9 shrink-0 text-muted-foreground hover:text-destructive sm:h-7 sm:w-7"
+                aria-label={`Remove ${item.name}`}
+                onClick={() =>
+                  onRemove(item.id, item.type, Boolean(item.isPreOrder))
+                }
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+            <div className="mt-2.5 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 sm:h-7 sm:w-7"
+                  aria-label="Decrease quantity"
+                  onClick={() =>
+                    onUpdateQuantity(
+                      item.id,
+                      item.type,
+                      -1,
+                      Boolean(item.isPreOrder),
+                    )
+                  }
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <span className="w-8 text-center text-sm font-medium tabular-nums">
+                  {item.quantity}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  className="h-10 w-10 sm:h-7 sm:w-7"
+                  aria-label="Increase quantity"
+                  onClick={() =>
+                    onUpdateQuantity(
+                      item.id,
+                      item.type,
+                      1,
+                      Boolean(item.isPreOrder),
+                    )
+                  }
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+              <p className="text-sm font-semibold tabular-nums">
+                {formatCurrency(item.price * item.quantity)}
+              </p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="shrink-0 space-y-3">
+        <Separator />
+
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm text-muted-foreground">
+            <span>Items ({totalItems})</span>
+            <span className="tabular-nums">{formatCurrency(subtotal)}</span>
+          </div>
+          {hasPreOrder && (
+            <div className="rounded-md border border-info/20 bg-info/10 px-3 py-2 text-xs text-info">
+              Includes pre-order items — stock is unaffected until the order is
+              fulfilled.
+              {applyPreOrderMarkup && preOrderMarkup > 0
+                ? ` ${preOrderMarkup}% markup is applied automatically.`
+                : " No markup is applied."}
+            </div>
+          )}
+          <div className="flex items-center justify-between text-xl font-semibold">
+            <span>Total</span>
+            <span className="tabular-nums text-primary">
+              {formatCurrency(subtotal)}
+            </span>
+          </div>
+        </div>
+
+        <Button
+          type="button"
+          className="h-12 w-full sm:h-11"
+          size="lg"
+          onClick={onCheckout}
+        >
+          <CreditCard className="mr-2 h-4 w-4" /> Proceed to Checkout
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-11 w-full gap-2 sm:h-10"
+          onClick={onPreOrder}
+        >
+          <Tag className="h-4 w-4" /> Record as Pre-order
+        </Button>
+      </div>
+    </>
+  );
+}
+
 export default function PosPage() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
@@ -121,6 +321,7 @@ export default function PosPage() {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeTab, setActiveTab] = useState<"services" | "products">("services");
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [preOrderDialogOpen, setPreOrderDialogOpen] = useState(false);
   const [preOrderDeposit, setPreOrderDeposit] = useState("");
   const [preOrderExpectedDate, setPreOrderExpectedDate] = useState("");
@@ -155,7 +356,6 @@ export default function PosPage() {
   } | null>(null);
   const [pendingPreOrderReplace, setPendingPreOrderReplace] = useState<PreOrder | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const cartCardRef = useRef<HTMLDivElement>(null);
   const preOrderHandoffConsumed = useRef(false);
 
   // Custom item dialogs
@@ -1064,7 +1264,7 @@ export default function PosPage() {
               ref={searchInputRef}
               value={search}
               onValueChange={setSearch}
-              placeholder={`Search ${activeTab}... (/ to focus)`}
+              placeholder={`Search ${activeTab}...`}
               containerClassName="flex-1"
             />
             <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as "services" | "products")}>
@@ -1080,10 +1280,10 @@ export default function PosPage() {
           </div>
 
           {openingJob && displayItems.length === 0 ? (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="space-y-3 rounded-xl border border-border bg-card p-3">
-                  <Skeleton className="aspect-[4/3] w-full rounded-lg bg-muted/80" />
+                  <Skeleton className="aspect-square w-full rounded-lg bg-muted/80" />
                   <Skeleton className="h-4 w-3/4 bg-muted/80" />
                   <Skeleton className="h-5 w-1/3 bg-muted/80" />
                   <Skeleton className="h-8 w-full bg-muted/80" />
@@ -1091,10 +1291,10 @@ export default function PosPage() {
               ))}
             </div>
           ) : loading && displayItems.length === 0 ? (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
                 <div key={i} className="space-y-3 rounded-xl border border-border bg-card p-3">
-                  <Skeleton className="aspect-[4/3] w-full rounded-lg bg-muted/80" />
+                  <Skeleton className="aspect-square w-full rounded-lg bg-muted/80" />
                   <Skeleton className="h-4 w-3/4 bg-muted/80" />
                   <Skeleton className="h-5 w-1/3 bg-muted/80" />
                   <Skeleton className="h-8 w-full bg-muted/80" />
@@ -1119,8 +1319,8 @@ export default function PosPage() {
               }
             />
           ) : (
-            <div className="min-h-[240px] flex-1 overflow-y-auto pr-1 xl:min-h-0">
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            <div className="min-h-[240px] flex-1 pr-1 xl:min-h-0 xl:overflow-y-auto">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
               {displayItems.map((item: any) => {
                 const itemId = item.id ?? item._id ?? item.name;
                 const name = item.name ?? item.serviceName ?? item.productName ?? "Unnamed Item";
@@ -1134,29 +1334,29 @@ export default function PosPage() {
                   <div
                     key={itemId}
                     className={cn(
-                      "flex flex-col rounded-xl border border-border bg-card p-3 transition-colors hover:border-primary/40",
+                      "flex flex-col rounded-xl border border-border bg-card p-2.5 transition-colors hover:border-primary/40 sm:p-3",
                       inCartQty > 0 && "border-primary/50",
                       outOfStock && "opacity-60",
                     )}
                   >
-                    <div className="relative mb-3">
+                    <div className="relative mb-2 sm:mb-3">
                       <ItemCover
                         src={item.image}
                         kind={isProduct ? "product" : "service"}
                         alt={name}
                       />
                       {inCartQty > 0 && (
-                        <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">
+                        <span className="absolute right-1 top-1 rounded-md bg-primary px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-primary-foreground sm:right-2 sm:top-2 sm:text-xs">
                           {inCartQty} in cart
                         </span>
                       )}
                     </div>
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 text-sm font-medium leading-snug">{name}</p>
+                    <div className="flex items-start justify-between gap-1.5">
+                      <p className="line-clamp-2 min-w-0 text-sm font-medium leading-snug">{name}</p>
                       {isProduct && avails !== undefined && (
                         <span
                           className={cn(
-                            "shrink-0 rounded-md px-1.5 py-0.5 text-xs font-medium",
+                            "shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-medium sm:text-xs",
                             outOfStock
                               ? "bg-destructive/10 text-destructive"
                               : avails <= 2
@@ -1168,7 +1368,7 @@ export default function PosPage() {
                         </span>
                       )}
                     </div>
-                    <p className="mt-2 text-lg font-semibold tabular-nums text-foreground">
+                    <p className="mt-1.5 text-base font-semibold tabular-nums text-foreground sm:mt-2 sm:text-lg">
                       {formatCurrency(price)}
                     </p>
                     {isProduct && Number(item.reservedStock || 0) > 0 && (
@@ -1176,27 +1376,29 @@ export default function PosPage() {
                         {item.reservedStock} reserved
                       </p>
                     )}
-                    <div className="mt-auto pt-3">
+                    <div className="mt-auto pt-2 sm:pt-3">
                       {isProduct ? (
-                        <div className="grid grid-cols-2 gap-2">
+                        <div className="grid grid-cols-[1fr_auto] gap-1.5 sm:grid-cols-2 sm:gap-2">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
                             disabled={outOfStock}
                             onClick={() => addToCart(item, "product", false)}
-                            className="gap-1"
+                            className="gap-1 px-2"
                           >
-                            <Plus className="h-3 w-3" /> {outOfStock ? "Out" : "Add"}
+                            <Plus className="h-3.5 w-3.5" /> {outOfStock ? "Out" : "Add"}
                           </Button>
                           <Button
                             type="button"
                             size="sm"
                             onClick={() => addToCart(item, "product", true)}
-                            className="gap-1"
+                            className="w-9 gap-1 px-0 sm:w-auto sm:px-3"
+                            aria-label={`Add ${name} as pre-order`}
                             title={applyPreOrderMarkup && preOrderMarkup > 0 ? `Pre-order at ${preOrderMarkup}% markup` : "Pre-order at base price"}
                           >
-                            <Tag className="h-3 w-3" /> Pre-order
+                            <Tag className="h-3.5 w-3.5" />
+                            <span className="hidden sm:inline">Pre-order</span>
                           </Button>
                         </div>
                       ) : (
@@ -1207,7 +1409,7 @@ export default function PosPage() {
                           className="w-full gap-1"
                           onClick={() => addToCart(item, "service", false)}
                         >
-                          <Plus className="h-3 w-3" /> Add
+                          <Plus className="h-3.5 w-3.5" /> Add
                         </Button>
                       )}
                     </div>
@@ -1219,8 +1421,8 @@ export default function PosPage() {
           )}
         </div>
 
-        {/* CART */}
-        <Card ref={cartCardRef} className="flex min-h-[420px] w-full flex-col overflow-hidden xl:min-h-0 xl:w-[420px]">
+        {/* CART — desktop side card */}
+        <Card className="hidden min-h-0 w-full flex-col overflow-hidden xl:flex xl:w-[420px]">
           <CardHeader className="shrink-0 pb-4">
             <div className="flex items-center justify-between">
               <CardTitle className="flex items-center gap-2 text-base">
@@ -1235,113 +1437,28 @@ export default function PosPage() {
           </CardHeader>
 
           <CardContent className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden">
-            {cart.length === 0 ? (
-              <EmptyState
-                icon={ShoppingCart}
-                title="Your cart is empty"
-                className="min-h-[240px] gap-2 text-sm text-muted-foreground"
-              />
-            ) : (
-              <>
-                <div className="min-h-0 flex-1 divide-y divide-border/60 overflow-y-auto rounded-lg border border-border/60">
-                  {cart.map((item) => (
-                    <div key={`${item.type}-${item.id}-${item.isPreOrder ? "po" : "std"}`} className="p-3">
-                      <div className="flex gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="truncate text-sm font-medium">{item.name}</p>
-                            {item.isPreOrder && (
-                              <Badge variant="info">PRE-ORDER</Badge>
-                            )}
-                            {item.isCustom && !item.savedToList && (
-                              <Badge variant="secondary">CUSTOM</Badge>
-                            )}
-                          </div>
-                          <p className="text-xs text-muted-foreground">
-                            {item.type === "service" ? "Service" : "Product"} · {formatCurrency(item.price)}
-                          </p>
-                          {item.isPreOrder && (
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              Base {formatCurrency(item.basePrice ?? item.price)}
-                              {Number(item.markupPercentage || 0) > 0 ? (
-                                <> · +{item.markupPercentage}% markup (<span className="font-medium text-primary">+{formatCurrency(item.markupAmount ?? 0)}</span>)</>
-                              ) : (
-                                <> · no markup</>
-                              )}
-                            </p>
-                          )}
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
-                          onClick={() => removeFromCart(item.id, item.type, Boolean(item.isPreOrder))}
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                      <div className="mt-2.5 flex items-center justify-between">
-                        <div className="flex items-center gap-1">
-                          <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, item.type, -1, Boolean(item.isPreOrder))}>
-                            <Minus className="h-3 w-3" />
-                          </Button>
-                          <span className="w-8 text-center text-sm font-medium tabular-nums">{item.quantity}</span>
-                          <Button type="button" variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(item.id, item.type, 1, Boolean(item.isPreOrder))}>
-                            <Plus className="h-3 w-3" />
-                          </Button>
-                        </div>
-                        <p className="text-sm font-semibold tabular-nums">{formatCurrency(item.price * item.quantity)}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="shrink-0 space-y-3">
-                <Separator />
-
-                <div className="space-y-2">
-                  <div className="flex justify-between text-sm text-muted-foreground">
-                    <span>Items ({totalItems})</span>
-                    <span className="tabular-nums">{formatCurrency(subtotal)}</span>
-                  </div>
-                  {hasPreOrder && (
-                    <div className="rounded-md border border-info/20 bg-info/10 px-3 py-2 text-xs text-info">
-                      Includes pre-order items — stock is unaffected until the order is fulfilled.
-                      {applyPreOrderMarkup && preOrderMarkup > 0
-                        ? ` ${preOrderMarkup}% markup is applied automatically.`
-                        : " No markup is applied."}
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between text-xl font-semibold">
-                    <span>Total</span>
-                    <span className="tabular-nums text-primary">{formatCurrency(subtotal)}</span>
-                  </div>
-                </div>
-
-                <Button type="button" className="h-11 w-full" size="lg" onClick={() => setCheckoutOpen(true)}>
-                  <CreditCard className="mr-2 h-4 w-4" /> Proceed to Checkout
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-10 w-full gap-2"
-                  onClick={() => setPreOrderDialogOpen(true)}
-                >
-                  <Tag className="h-4 w-4" /> Record as Pre-order
-                </Button>
-                </div>
-              </>
-            )}
+            <CartContents
+              cart={cart}
+              totalItems={totalItems}
+              subtotal={subtotal}
+              hasPreOrder={hasPreOrder}
+              applyPreOrderMarkup={applyPreOrderMarkup}
+              preOrderMarkup={preOrderMarkup}
+              onUpdateQuantity={updateQuantity}
+              onRemove={removeFromCart}
+              onCheckout={() => setCheckoutOpen(true)}
+              onPreOrder={() => setPreOrderDialogOpen(true)}
+            />
           </CardContent>
         </Card>
       </div>
 
+      {/* Sticky mobile summary bar */}
       {cart.length > 0 && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 xl:hidden">
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-sm xl:hidden">
           <button
             type="button"
-            onClick={() => cartCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onClick={() => setCartSheetOpen(true)}
             className="min-w-0 text-left"
           >
             <p className="text-xs text-muted-foreground">
@@ -1352,13 +1469,8 @@ export default function PosPage() {
             </p>
           </button>
           <div className="flex shrink-0 items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => cartCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            >
-              Review
+            <Button type="button" variant="outline" size="sm" onClick={() => setCartSheetOpen(true)}>
+              View cart
             </Button>
             <Button type="button" size="sm" onClick={() => setCheckoutOpen(true)}>
               Checkout
@@ -1366,6 +1478,56 @@ export default function PosPage() {
           </div>
         </div>
       )}
+
+      {/* Mobile cart sheet */}
+      <Sheet open={cartSheetOpen} onOpenChange={setCartSheetOpen}>
+        <SheetContent
+          side="bottom"
+          className="flex max-h-[88dvh] flex-col gap-0 rounded-t-2xl border-border bg-card p-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-border/60 px-4 py-3 pr-12">
+            <div className="min-w-0">
+              <SheetTitle className="flex items-center gap-2 text-base">
+                <ShoppingCart className="h-4 w-4 text-muted-foreground" /> Current Sale
+              </SheetTitle>
+              <p className="text-xs text-muted-foreground">
+                {totalItems} item{totalItems === 1 ? "" : "s"} · {formatCurrency(subtotal)}
+              </p>
+            </div>
+            {cart.length > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearCart}
+                className="text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 className="mr-1 h-3.5 w-3.5" /> Clear
+              </Button>
+            )}
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col space-y-4 overflow-hidden px-4 pb-4 pt-3">
+            <CartContents
+              cart={cart}
+              totalItems={totalItems}
+              subtotal={subtotal}
+              hasPreOrder={hasPreOrder}
+              applyPreOrderMarkup={applyPreOrderMarkup}
+              preOrderMarkup={preOrderMarkup}
+              onUpdateQuantity={updateQuantity}
+              onRemove={removeFromCart}
+              onCheckout={() => {
+                setCartSheetOpen(false);
+                setCheckoutOpen(true);
+              }}
+              onPreOrder={() => {
+                setCartSheetOpen(false);
+                setPreOrderDialogOpen(true);
+              }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
 
       {/* CUSTOM SERVICE DIALOG */}
       <Dialog open={customServiceOpen} onOpenChange={setCustomServiceOpen}>
@@ -1449,7 +1611,7 @@ export default function PosPage() {
 
       {/* CHECKOUT DIALOG */}
       <Dialog open={checkoutOpen} onOpenChange={setCheckoutOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>
               {fulfillingPreOrder
@@ -1629,24 +1791,34 @@ export default function PosPage() {
               )}
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="lg"
-                disabled={isSubmitting || !!fulfillingPreOrder}
-                onClick={handleSavePending}
-              >
-                <Save className="mr-2 h-4 w-4" />
-                {editingJob ? "Save changes" : "Save as pending"}
-              </Button>
-              <Button type="button" size="lg" disabled={isSubmitting} onClick={handleComplete}>
-                {isSubmitting ? "Processing..." : (
-                  <>
-                    <CheckCircle2 className="mr-2 h-5 w-5" /> Complete Sale
-                  </>
-                )}
-              </Button>
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 space-y-2 border-t border-border bg-card px-4 pb-3 pt-3 sm:-mx-6 sm:-mb-6 sm:px-6">
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">
+                  {editingJob ? "Balance due" : "Amount due now"}
+                </span>
+                <span className="font-semibold tabular-nums text-primary">
+                  {formatCurrency(amountDueNow)}
+                </span>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="lg"
+                  disabled={isSubmitting || !!fulfillingPreOrder}
+                  onClick={handleSavePending}
+                >
+                  <Save className="mr-2 h-4 w-4" />
+                  {editingJob ? "Save changes" : "Save as pending"}
+                </Button>
+                <Button type="button" size="lg" disabled={isSubmitting} onClick={handleComplete}>
+                  {isSubmitting ? "Processing..." : (
+                    <>
+                      <CheckCircle2 className="mr-2 h-5 w-5" /> Complete Sale
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
           </div>
         </DialogContent>
@@ -1654,7 +1826,7 @@ export default function PosPage() {
 
       {/* PRE-ORDER DIALOG */}
       <Dialog open={preOrderDialogOpen} onOpenChange={setPreOrderDialogOpen}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Record Pre-order</DialogTitle>
             <DialogDescription>
@@ -1747,7 +1919,8 @@ export default function PosPage() {
               </div>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-border bg-card px-4 pb-3 pt-3 sm:-mx-6 sm:-mb-6 sm:px-6">
+              <div className="grid gap-2 sm:grid-cols-2">
               <Button type="button" variant="outline" onClick={() => setPreOrderDialogOpen(false)} disabled={isSubmitting}>
                 Cancel
               </Button>
@@ -1755,6 +1928,7 @@ export default function PosPage() {
                 <Tag className="mr-2 h-4 w-4" />
                 {isSubmitting ? "Recording..." : "Record pre-order"}
               </Button>
+              </div>
             </div>
           </div>
         </DialogContent>
@@ -1762,7 +1936,7 @@ export default function PosPage() {
 
       {/* RECEIPT DIALOG */}
       <Dialog open={Boolean(receipt)} onOpenChange={(open) => { if (!open) setReceipt(null); }}>
-        <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Sale complete</DialogTitle>
             <DialogDescription>Job processed — stock updated.</DialogDescription>
