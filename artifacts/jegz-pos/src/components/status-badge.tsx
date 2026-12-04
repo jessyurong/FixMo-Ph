@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import {
   BadgeCheck,
   CheckCircle2,
@@ -29,39 +30,121 @@ import type {
 
 type Tone = NonNullable<BadgeProps["variant"]>;
 
+/** One distinct hue per lifecycle state. Tokens live in index.css. */
+export type StatusHue =
+  | "amber"
+  | "orange"
+  | "blue"
+  | "cyan"
+  | "violet"
+  | "indigo"
+  | "teal"
+  | "green"
+  | "rose"
+  | "slate"
+  | "gray";
+
 export type StatusMeta = {
   label: string;
-  tone: Tone;
+  hue: StatusHue;
   icon: LucideIcon;
 };
 
+/**
+ * Filled = primary lifecycle (job), outline = secondary progress (repair),
+ * dot = payment. Shape keeps the three axes readable even when hues repeat.
+ */
+type PillShape = "filled" | "outline" | "dot";
+
+function hueVar(hue: StatusHue) {
+  return `var(--status-${hue})`;
+}
+
+function pillStyle(hue: StatusHue, shape: PillShape): CSSProperties {
+  const base = hueVar(hue);
+  if (shape === "outline") {
+    return {
+      color: `hsl(${base})`,
+      borderColor: `hsl(${base} / 0.5)`,
+      backgroundColor: "transparent",
+    };
+  }
+  return {
+    color: `hsl(${base})`,
+    borderColor: `hsl(${base} / 0.45)`,
+    backgroundColor: `hsl(${base} / 0.14)`,
+  };
+}
+
+function StatusPill({
+  meta,
+  shape = "filled",
+  className,
+}: {
+  meta: StatusMeta;
+  shape?: PillShape;
+  className?: string;
+}) {
+  const Icon = meta.icon;
+
+  if (shape === "dot") {
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium",
+          className,
+        )}
+        style={{ color: `hsl(${hueVar(meta.hue)})` }}
+      >
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: `hsl(${hueVar(meta.hue)})` }}
+          aria-hidden="true"
+        />
+        <span>{meta.label}</span>
+      </span>
+    );
+  }
+
+  return (
+    <Badge
+      variant="outline"
+      className={cn("gap-1.5", className)}
+      style={pillStyle(meta.hue, shape)}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{meta.label}</span>
+    </Badge>
+  );
+}
+
 /** Job lifecycle (transaction.status). */
 export const JOB_STATUS_META: Record<TransactionStatus, StatusMeta> = {
-  pending: { label: "Pending", tone: "warning", icon: Clock3 },
-  in_progress: { label: "In Progress", tone: "info", icon: Wrench },
-  waiting_for_parts: { label: "Waiting for Parts", tone: "warning", icon: Package },
-  pre_ordered: { label: "Pre-ordered", tone: "default", icon: Tag },
-  ready_for_pickup: { label: "Ready for Pickup", tone: "success", icon: PackageCheck },
-  completed: { label: "Completed", tone: "success", icon: CheckCircle2 },
-  cancelled: { label: "Cancelled", tone: "secondary", icon: XCircle },
+  pending: { label: "Pending", hue: "amber", icon: Clock3 },
+  in_progress: { label: "In Progress", hue: "blue", icon: Wrench },
+  waiting_for_parts: { label: "Waiting for Parts", hue: "orange", icon: Package },
+  pre_ordered: { label: "Pre-ordered", hue: "violet", icon: Tag },
+  ready_for_pickup: { label: "Ready for Pickup", hue: "teal", icon: PackageCheck },
+  completed: { label: "Completed", hue: "green", icon: CheckCircle2 },
+  cancelled: { label: "Cancelled", hue: "rose", icon: XCircle },
 };
 
 /** Technician repair progress (repair_status). */
 export const REPAIR_STATUS_META: Record<RepairStatus, StatusMeta> = {
-  received: { label: "Received", tone: "secondary", icon: Inbox },
-  diagnosing: { label: "Diagnosing", tone: "info", icon: Stethoscope },
-  waiting_for_parts: { label: "Waiting for Parts", tone: "warning", icon: Package },
-  in_repair: { label: "In Repair", tone: "warning", icon: Wrench },
-  quality_check: { label: "Quality Check", tone: "default", icon: ClipboardCheck },
-  ready_for_pickup: { label: "Ready for Pickup", tone: "success", icon: PackageCheck },
+  received: { label: "Received", hue: "slate", icon: Inbox },
+  diagnosing: { label: "Diagnosing", hue: "cyan", icon: Stethoscope },
+  waiting_for_parts: { label: "Waiting for Parts", hue: "orange", icon: Package },
+  in_repair: { label: "In Repair", hue: "blue", icon: Wrench },
+  quality_check: { label: "Quality Check", hue: "indigo", icon: ClipboardCheck },
+  ready_for_pickup: { label: "Ready for Pickup", hue: "teal", icon: PackageCheck },
 };
 
 /** Standalone pre-order lifecycle. */
 export const PRE_ORDER_STATUS_META: Record<PreOrderStatus, StatusMeta> = {
-  pre_ordered: { label: "Pre-ordered", tone: "warning", icon: Tag },
-  ready_for_pickup: { label: "Ready for Pickup", tone: "info", icon: PackageCheck },
-  completed: { label: "Completed", tone: "success", icon: CheckCircle2 },
-  cancelled: { label: "Cancelled", tone: "secondary", icon: XCircle },
+  pre_ordered: { label: "Pre-ordered", hue: "violet", icon: Tag },
+  ready_for_pickup: { label: "Ready for Pickup", hue: "teal", icon: PackageCheck },
+  completed: { label: "Completed", hue: "green", icon: CheckCircle2 },
+  cancelled: { label: "Cancelled", hue: "rose", icon: XCircle },
 };
 
 /** Legacy/compact status values still stored on some older rows. */
@@ -74,16 +157,6 @@ const JOB_STATUS_ALIASES: Record<string, TransactionStatus> = {
 
 function normalizeStatus(status?: string): string {
   return (status || "").toString().replace(/-/g, "_").toLowerCase();
-}
-
-function StatusPill({ meta, className }: { meta: StatusMeta; className?: string }) {
-  const Icon = meta.icon;
-  return (
-    <Badge variant={meta.tone} className={cn("gap-1.5", className)}>
-      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span>{meta.label}</span>
-    </Badge>
-  );
 }
 
 export function JobStatusBadge({
@@ -107,7 +180,7 @@ export function RepairStatusBadge({
   className?: string;
 }) {
   const meta = REPAIR_STATUS_META[normalizeStatus(status) as RepairStatus] || REPAIR_STATUS_META.received;
-  return <StatusPill meta={meta} className={className} />;
+  return <StatusPill meta={meta} shape="outline" className={className} />;
 }
 
 export function PreOrderStatusBadge({
@@ -133,25 +206,38 @@ export function PaymentStatusBadge({
   if (status === "paid") {
     const methodLabel = method === "gcash" ? "GCash" : method === "cash" ? "Cash" : method;
     const label = methodLabel ? `Paid · ${methodLabel}` : "Paid";
-    return <StatusPill meta={{ label, tone: "success", icon: BadgeCheck }} className={className} />;
-  }
-  if (status === "partial") {
     return (
       <StatusPill
-        meta={{ label: "Partial", tone: "warning", icon: CircleDashed }}
+        meta={{ label, hue: "green", icon: BadgeCheck }}
+        shape="dot"
         className={className}
       />
     );
   }
-  return <StatusPill meta={{ label: "Unpaid", tone: "outline", icon: Circle }} className={className} />;
+  if (status === "partial") {
+    return (
+      <StatusPill
+        meta={{ label: "Partial", hue: "amber", icon: CircleDashed }}
+        shape="dot"
+        className={className}
+      />
+    );
+  }
+  return (
+    <StatusPill
+      meta={{ label: "Unpaid", hue: "gray", icon: Circle }}
+      shape="dot"
+      className={className}
+    />
+  );
 }
 
 const BACKJOB_STATUS_META: Record<string, StatusMeta> = {
-  pending: { label: "Pending", tone: "warning", icon: Clock3 },
-  in_progress: { label: "In Progress", tone: "info", icon: Wrench },
-  "in-progress": { label: "In Progress", tone: "info", icon: Wrench },
-  done: { label: "Done", tone: "success", icon: CheckCircle2 },
-  completed: { label: "Done", tone: "success", icon: CheckCircle2 },
+  pending: { label: "Pending", hue: "amber", icon: Clock3 },
+  in_progress: { label: "In Progress", hue: "blue", icon: Wrench },
+  "in-progress": { label: "In Progress", hue: "blue", icon: Wrench },
+  done: { label: "Done", hue: "green", icon: CheckCircle2 },
+  completed: { label: "Done", hue: "green", icon: CheckCircle2 },
 };
 
 /** Warranty-return repair status; preserves the backjob vocabulary. */
@@ -178,8 +264,8 @@ export function ActiveStatusBadge({
     <StatusPill
       meta={
         active === false
-          ? { label: "Inactive", tone: "secondary", icon: PowerOff }
-          : { label: "Active", tone: "success", icon: Power }
+          ? { label: "Inactive", hue: "gray", icon: PowerOff }
+          : { label: "Active", hue: "green", icon: Power }
       }
       className={className}
     />
@@ -196,10 +282,10 @@ export function PermissionBadge({
 }) {
   const meta: StatusMeta =
     permission === "granted"
-      ? { label: "Read/Write access granted", tone: "success", icon: BadgeCheck }
+      ? { label: "Read/Write access granted", hue: "green", icon: BadgeCheck }
       : permission === "denied"
-        ? { label: "Access denied", tone: "destructive", icon: XCircle }
-        : { label: "Access needs approval", tone: "warning", icon: Clock3 };
+        ? { label: "Access denied", hue: "rose", icon: XCircle }
+        : { label: "Access needs approval", hue: "amber", icon: Clock3 };
   return <StatusPill meta={meta} className={className} />;
 }
 

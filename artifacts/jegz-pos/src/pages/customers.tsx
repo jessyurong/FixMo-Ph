@@ -322,7 +322,7 @@ export default function CustomersPage() {
 
               <Separator />
               <div className="grid gap-1 text-sm">
-                <div className="flex justify-between"><span>Total</span><span className="font-bold">{formatCurrency(detailsTx.total || 0)}</span></div>
+                <div className="flex justify-between"><span>Total</span><span className="font-semibold">{formatCurrency(detailsTx.total || 0)}</span></div>
                 <div className="flex justify-between"><span>Amount paid</span><span>{formatCurrency(detailsTx.amountPaid || 0)}</span></div>
                 <div className="flex justify-between"><span>Remaining</span><span className={detailsTx.remainingBalance && detailsTx.remainingBalance > 0 ? "text-destructive font-medium" : ""}>{formatCurrency(detailsTx.remainingBalance ?? 0)}</span></div>
                 {isCompletedTxn(detailsTx) && (

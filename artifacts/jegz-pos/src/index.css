@@ -130,6 +130,21 @@
   --info: 210 78% 46%;
   --info-foreground: 0 0% 100%;
 
+  /* Status palette: one distinct hue per lifecycle state. Fixed hues keep the
+     status language identical across the five selectable themes; .dark only
+     shifts lightness for contrast. Consumed by status-badge.tsx. */
+  --status-amber: 38 92% 40%;
+  --status-orange: 24 90% 46%;
+  --status-blue: 214 85% 48%;
+  --status-cyan: 190 80% 36%;
+  --status-violet: 262 70% 54%;
+  --status-indigo: 240 65% 52%;
+  --status-teal: 172 70% 34%;
+  --status-green: 152 55% 34%;
+  --status-rose: 350 65% 48%;
+  --status-slate: 215 14% 42%;
+  --status-gray: 220 6% 48%;
+
   /* Fixed-purpose surfaces that should not shift with the selected theme. */
   --overlay: 0 0% 0%;
   --switch-thumb: 0 0% 100%;
@@ -187,6 +202,18 @@
   --warning-foreground: 30 40% 8%;
   --info: 210 78% 60%;
   --info-foreground: 210 40% 8%;
+
+  --status-amber: 42 95% 60%;
+  --status-orange: 26 92% 62%;
+  --status-blue: 212 90% 66%;
+  --status-cyan: 188 82% 58%;
+  --status-violet: 262 78% 72%;
+  --status-indigo: 238 74% 72%;
+  --status-teal: 172 62% 52%;
+  --status-green: 152 52% 50%;
+  --status-rose: 350 72% 66%;
+  --status-slate: 215 12% 66%;
+  --status-gray: 220 8% 62%;
 
   --input: 224 12% 19%;
   --ring: 36 92% 52%;
@@ -539,4 +566,12 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Radix ScrollArea wraps its content in a `display: table` element. That lets
+   list rows grow wider than the viewport, which clips right-aligned columns
+   (for example the outstanding balance in the customer list). Force the
+   wrapper to block so `w-full`, truncation and padding stay inside the card. */
+[data-radix-scroll-area-viewport] > div {
+  display: block !important;
 }

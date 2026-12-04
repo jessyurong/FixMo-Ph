@@ -281,7 +281,7 @@ export default function ReportsPage() {
                       content={({ active, payload, label }) => {
                         if (!active || !payload?.length) return null;
                         return (
-                          <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-lg">
+                          <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm text-popover-foreground">
                             <p className="mb-1 font-semibold">{label}</p>
                             {payload.map((p: any, i: number) => (
                               <p key={i} style={{ color: p.color }}>{p.name}: {typeof p.value === "number" && p.name !== "Jobs" ? formatCurrency(p.value) : p.value}</p>

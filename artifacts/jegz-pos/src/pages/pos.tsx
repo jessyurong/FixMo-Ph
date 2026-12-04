@@ -1146,7 +1146,7 @@ export default function PosPage() {
                         alt={name}
                       />
                       {inCartQty > 0 && (
-                        <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground shadow-sm">
+                        <span className="absolute right-2 top-2 rounded-md bg-primary px-1.5 py-0.5 text-xs font-semibold tabular-nums text-primary-foreground">
                           {inCartQty} in cart
                         </span>
                       )}
@@ -1338,7 +1338,7 @@ export default function PosPage() {
       </div>
 
       {cart.length > 0 && (
-        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-sm xl:hidden">
+        <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 xl:hidden">
           <button
             type="button"
             onClick={() => cartCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}

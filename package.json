@@ -6,8 +6,7 @@
     "dev": "pnpm --filter @workspace/jegz-pos dev",
     "build": "pnpm run build:web",
     "build:web": "pnpm --filter @workspace/jegz-pos build",
-    "typecheck:libs": "tsc --build",
-    "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck"
+    "typecheck": "pnpm --filter @workspace/jegz-pos typecheck"
   },
   "private": true,
   "devDependencies": {

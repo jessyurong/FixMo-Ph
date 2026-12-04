@@ -24,6 +24,7 @@ export function PageHeader({
   eyebrow,
   icon: Icon,
   actions,
+  showScope = true,
   className,
 }: {
   title: string;
@@ -31,10 +32,11 @@ export function PageHeader({
   eyebrow?: string;
   icon?: LucideIcon;
   actions?: ReactNode;
+  showScope?: boolean;
   className?: string;
 }) {
   const { user } = useAuth();
-  const scopeLabel = user
+  const scopeLabel = user && showScope
     ? user.role === "admin"
       ? "All records"
       : "Own records only"

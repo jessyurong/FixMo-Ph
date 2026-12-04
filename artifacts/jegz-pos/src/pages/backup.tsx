@@ -133,15 +133,15 @@ function RestoreSummary({ result }: { result: RestoreResult }) {
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Imported</p>
-          <p className="text-2xl font-bold text-success">{result.itemsImported}</p>
+          <p className="text-2xl font-semibold text-success">{result.itemsImported}</p>
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Existing / skipped</p>
-          <p className="text-2xl font-bold">{result.itemsSkipped}</p>
+          <p className="text-2xl font-semibold">{result.itemsSkipped}</p>
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Errors</p>
-          <p className="text-2xl font-bold text-destructive">{result.errors}</p>
+          <p className="text-2xl font-semibold text-destructive">{result.errors}</p>
         </div>
       </div>
 
@@ -279,15 +279,15 @@ function LegacyImportResult({ result }: { result: MigrationResult }) {
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Imported</p>
-          <p className="text-2xl font-bold text-success">{result.itemsImported}</p>
+          <p className="text-2xl font-semibold text-success">{result.itemsImported}</p>
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Skipped</p>
-          <p className="text-2xl font-bold">{result.itemsSkipped}</p>
+          <p className="text-2xl font-semibold">{result.itemsSkipped}</p>
         </div>
         <div className="rounded-lg border p-3 text-center">
           <p className="text-xs text-muted-foreground">Errors</p>
-          <p className="text-2xl font-bold text-destructive">{result.errors}</p>
+          <p className="text-2xl font-semibold text-destructive">{result.errors}</p>
         </div>
       </div>
       <div className="rounded-lg border bg-muted/30 p-3">

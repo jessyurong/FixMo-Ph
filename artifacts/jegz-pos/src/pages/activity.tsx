@@ -66,7 +66,7 @@ export default function ActivityPage() {
     return (
       <div className="mx-auto max-w-md space-y-4 pt-16 text-center">
         <ClipboardList className="mx-auto h-10 w-10 text-muted-foreground" />
-        <h1 className="text-xl font-bold">Restricted area</h1>
+        <h1 className="text-xl font-semibold">Restricted area</h1>
         <p className="text-sm text-muted-foreground">
           The activity log is available to administrators only.
         </p>
