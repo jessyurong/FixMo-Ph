@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Plus, Edit, Trash2, Shield, ShieldCheck, ShieldOff } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 
 type AppUser = {
@@ -222,6 +223,81 @@ export default function UsersPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          {/* Mobile card list */}
+          <div className="divide-y divide-border/60 sm:hidden">
+            {loading
+              ? Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="space-y-3 p-4">
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="h-6 w-16 rounded-full" />
+                    </div>
+                    <Skeleton className="h-3 w-40" />
+                  </div>
+                ))
+              : users.map((u) => (
+                  <div key={u.id} className="space-y-3 p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="truncate text-sm font-semibold">{u.username}</p>
+                          {u.id === me?.id && <Badge variant="outline" className="text-xs">You</Badge>}
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {u.role === "admin" ? "All records" : "Own records only"}
+                        </p>
+                      </div>
+                      {u.role === "admin"
+                        ? <Badge className="shrink-0 gap-1"><ShieldCheck className="h-3 w-3" />Admin</Badge>
+                        : <Badge variant="secondary" className="shrink-0 gap-1"><Shield className="h-3 w-3" />Staff</Badge>
+                      }
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-muted-foreground">Access</p>
+                      {u.role === "admin" ? (
+                        <p className="mt-1 text-sm text-muted-foreground">Full access</p>
+                      ) : u.permissions.length === 0 ? (
+                        <p className="mt-1 text-sm text-destructive">No access assigned</p>
+                      ) : (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {u.permissions.map((p) => (
+                            <Badge key={p} variant="outline" className="text-xs">
+                              {PERMISSION_LABELS[p as Permission] || p}
+                            </Badge>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center justify-between border-t border-border/60 pt-3">
+                      <label className="flex items-center gap-2 text-sm">
+                        <Switch
+                          checked={u.isActive}
+                          onCheckedChange={() => toggleActive(u)}
+                          disabled={u.id === me?.id}
+                        />
+                        <span className="text-muted-foreground">{u.isActive ? "Active" : "Inactive"}</span>
+                      </label>
+                      <div className="flex items-center gap-1">
+                        <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`Edit ${u.username}`} onClick={() => openEdit(u)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost" size="icon"
+                          className="h-10 w-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={`Delete ${u.username}`}
+                          onClick={() => handleDelete(u)}
+                          disabled={u.id === me?.id}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden sm:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -291,6 +367,7 @@ export default function UsersPage() {
               ))}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 

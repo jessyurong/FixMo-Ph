@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Edit, Trash2, ImagePlus, X, Package } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
@@ -169,6 +170,83 @@ export default function InventoryPage() {
           />
         </CardHeader>
         <CardContent className="p-0">
+          {/* Mobile card list */}
+          {isLoading ? (
+            <div className="divide-y divide-border/60 sm:hidden">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="space-y-3 p-4">
+                  <div className="flex gap-3">
+                    <Skeleton className="h-12 w-12 rounded-lg" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-3 w-1/3" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-12 w-full rounded-lg" />
+                </div>
+              ))}
+            </div>
+          ) : products.length === 0 ? (
+            <div className="sm:hidden">
+              <EmptyState
+                icon={Package}
+                title={search ? "No matching products" : "No products yet"}
+                description={search ? "Try another keyword or device tab." : "Add parts and accessories to track stock and pricing."}
+                action={search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button> : undefined}
+              />
+            </div>
+          ) : (
+            <div className="divide-y divide-border/60 sm:hidden">
+              {products.map((product) => {
+                const reorderPoint = (product as any).reorderPoint ?? DEFAULT_REORDER_POINT;
+                const reserved = (product as any).reservedStock ?? 0;
+                const available = Math.max(0, (product.stock ?? 0) - reserved);
+                const cost = product.cost ?? 0;
+                const sellingPrice = (product as any).sellingPrice ?? product.price ?? 0;
+                return (
+                  <div key={product.id} className="p-4">
+                    <div className="flex items-start gap-3">
+                      <ItemThumb src={product.image} kind="product" alt={product.name} className="h-12 w-12" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{product.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">{product.category || "Uncategorized"}</p>
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          {deviceTypeBadge(product.deviceType || "both")}
+                          <StockStatusBadge available={available} reorderPoint={reorderPoint} compact />
+                          {reserved > 0 && <span className="text-xs text-muted-foreground">{reserved} reserved</span>}
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center">
+                        <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`Edit ${product.name}`} onClick={() => openEdit(product)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${product.name}`} onClick={() => product.id && setDeleteTarget({ id: product.id, name: product.name })}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/30 px-3 py-2 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Cost</p>
+                        <p className="mt-0.5 font-medium tabular-nums">{formatCurrency(cost)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Price</p>
+                        <p className="mt-0.5 font-semibold tabular-nums">{formatCurrency(sellingPrice)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Profit</p>
+                        <p className="mt-0.5 font-medium tabular-nums text-success">{formatCurrency(sellingPrice - cost)}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Desktop table */}
+          <div className="hidden sm:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -240,6 +318,7 @@ export default function InventoryPage() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 

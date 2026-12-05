@@ -9,7 +9,7 @@ import {
   useGcashWithdraw,
   getGetGcashDrawerQueryKey,
 } from "@/lib/offline-api";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState, PageHeader, TableSkeletonRows } from "@/components/page";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ArrowDownToLine, ArrowUpFromLine, Wallet, Smartphone } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
@@ -31,31 +32,27 @@ function DrawerTable({ entries, isLoading }: {
   isLoading: boolean;
 }) {
   return (
-    <ScrollArea className="h-full">
-      <Table>
-        <TableHeader className="sticky top-0 z-10 bg-card">
-          <TableRow>
-            <TableHead>Date & Time</TableHead>
-            <TableHead>Type</TableHead>
-            <TableHead>Note</TableHead>
-            <TableHead className="text-right">Amount</TableHead>
-            <TableHead className="text-right">Running Balance</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {isLoading ? (
-            <TableSkeletonRows columns={5} rows={5} />
-          ) : !entries?.length ? (
-            <TableRow>
-              <TableCell colSpan={5} className="p-0">
-                <EmptyState icon={Wallet} title="No activity found" className="py-10" />
-              </TableCell>
-            </TableRow>
-          ) : (
-            entries.map((entry: any) => (
-              <TableRow key={entry.id}>
-                <TableCell className="text-muted-foreground">{formatDate(entry.createdAt)}</TableCell>
-                <TableCell>
+    <>
+      {/* Mobile card list */}
+      <div className="h-full divide-y divide-border/60 overflow-y-auto sm:hidden">
+        {isLoading ? (
+          Array.from({ length: 5 }).map((_, i) => (
+            <div key={i} className="space-y-2 p-4">
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-5 w-20 rounded-full" />
+                <Skeleton className="h-4 w-24" />
+              </div>
+              <Skeleton className="h-3 w-32" />
+            </div>
+          ))
+        ) : !entries?.length ? (
+          <EmptyState icon={Wallet} title="No activity found" className="py-10" />
+        ) : (
+          entries.map((entry: any) => {
+            const isWithdraw = entry.type === "withdraw";
+            return (
+              <div key={entry.id} className="p-4">
+                <div className="flex items-center justify-between gap-2">
                   <Badge
                     variant={
                       entry.type === "sale"
@@ -67,18 +64,79 @@ function DrawerTable({ entries, isLoading }: {
                   >
                     {entry.type.toUpperCase()}
                   </Badge>
+                  <span
+                    className={cn(
+                      "text-sm font-semibold tabular-nums",
+                      isWithdraw ? "text-destructive" : "text-success",
+                    )}
+                  >
+                    {isWithdraw ? "−" : "+"}{formatCurrency(entry.amount)}
+                  </span>
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">{formatDate(entry.createdAt)}</p>
+                {entry.note && <p className="mt-1 text-sm text-foreground">{entry.note}</p>}
+                <div className="mt-2 flex items-center justify-between text-xs">
+                  <span className="text-muted-foreground">Running balance</span>
+                  <span className="font-medium tabular-nums text-foreground">
+                    {formatCurrency(entry.runningBalance)}
+                  </span>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Desktop table */}
+      <ScrollArea className="hidden h-full sm:block">
+        <Table>
+          <TableHeader className="sticky top-0 z-10 bg-card">
+            <TableRow>
+              <TableHead>Date & Time</TableHead>
+              <TableHead>Type</TableHead>
+              <TableHead>Note</TableHead>
+              <TableHead className="text-right">Amount</TableHead>
+              <TableHead className="text-right">Running Balance</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableSkeletonRows columns={5} rows={5} />
+            ) : !entries?.length ? (
+              <TableRow>
+                <TableCell colSpan={5} className="p-0">
+                  <EmptyState icon={Wallet} title="No activity found" className="py-10" />
                 </TableCell>
-                <TableCell className="text-muted-foreground">{entry.note || "—"}</TableCell>
-                <TableCell className={`text-right font-medium tabular-nums ${entry.type === "withdraw" ? "text-destructive" : "text-success"}`}>
-                  {entry.type === "withdraw" ? "−" : "+"}{formatCurrency(entry.amount)}
-                </TableCell>
-                <TableCell className="text-right font-medium tabular-nums">{formatCurrency(entry.runningBalance)}</TableCell>
               </TableRow>
-            ))
-          )}
-        </TableBody>
-      </Table>
-    </ScrollArea>
+            ) : (
+              entries.map((entry: any) => (
+                <TableRow key={entry.id}>
+                  <TableCell className="text-muted-foreground">{formatDate(entry.createdAt)}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        entry.type === "sale"
+                          ? "success"
+                          : entry.type === "deposit"
+                            ? "info"
+                            : "destructive"
+                      }
+                    >
+                      {entry.type.toUpperCase()}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{entry.note || "—"}</TableCell>
+                  <TableCell className={`text-right font-medium tabular-nums ${entry.type === "withdraw" ? "text-destructive" : "text-success"}`}>
+                    {entry.type === "withdraw" ? "−" : "+"}{formatCurrency(entry.amount)}
+                  </TableCell>
+                  <TableCell className="text-right font-medium tabular-nums">{formatCurrency(entry.runningBalance)}</TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </ScrollArea>
+    </>
   );
 }
 

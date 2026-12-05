@@ -16,6 +16,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { AlertTriangle, Plus } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
@@ -95,6 +96,51 @@ export default function DefectiveItemsPage() {
           <CardTitle className="text-base">Defective items log</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          {/* Mobile card list */}
+          <div className="divide-y divide-border/60 sm:hidden">
+            {isLoading ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="space-y-2 p-4">
+                  <Skeleton className="h-4 w-2/3" />
+                  <Skeleton className="h-3 w-1/3" />
+                </div>
+              ))
+            ) : defectiveItems.length === 0 ? (
+              <EmptyState
+                icon={AlertTriangle}
+                title="No defective items logged"
+                description="Damaged or unusable stock logged here automatically deducts from inventory."
+              />
+            ) : (
+              defectiveItems.map((item) => (
+                <div key={item.id} className="p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold">{item.productName}</p>
+                      <p className="text-xs text-muted-foreground">{formatDate(String(item.createdAt || ''))}</p>
+                    </div>
+                    <span className="shrink-0 rounded-md bg-destructive/10 px-2 py-0.5 text-xs font-semibold tabular-nums text-destructive">
+                      −{item.quantity}
+                    </span>
+                  </div>
+                  <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg bg-muted/30 px-3 py-2 text-xs">
+                    <div>
+                      <p className="text-muted-foreground">Cost / unit</p>
+                      <p className="mt-0.5 font-medium tabular-nums">{formatCurrency(Number(item.costPerUnit || 0))}</p>
+                    </div>
+                    <div>
+                      <p className="text-muted-foreground">Total loss</p>
+                      <p className="mt-0.5 font-medium tabular-nums text-destructive">{formatCurrency(Number(item.totalLoss || 0))}</p>
+                    </div>
+                  </div>
+                  {item.reason && <p className="mt-2 text-xs text-muted-foreground">Reason: {item.reason}</p>}
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden sm:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -133,6 +179,7 @@ export default function DefectiveItemsPage() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 

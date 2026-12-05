@@ -7,7 +7,7 @@ import {
   type CustomerSummary,
   type EnrichedTransaction,
 } from "@/lib/offline-api";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, cn } from "@/lib/utils";
 import { printJobSlip, printReceipt, type PrintSource } from "@/lib/printing";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader, SearchInput, ListSkeleton, EmptyState } from "@/components/page";
@@ -31,6 +31,7 @@ import {
   Eye,
   Printer,
   User2,
+  ArrowLeft,
 } from "lucide-react";
 
 const isCompletedTxn = (tx: EnrichedTransaction) => tx.status === "completed";
@@ -99,7 +100,7 @@ export default function CustomersPage() {
 
       <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row">
         {/* Customer results */}
-        <Card className="flex h-[50vh] w-full shrink-0 flex-col overflow-hidden lg:h-auto lg:min-h-0 lg:w-[340px]">
+        <Card className={cn("w-full shrink-0 flex-col overflow-hidden lg:flex lg:h-auto lg:min-h-0 lg:w-[340px]", selected ? "hidden" : "flex h-[60vh]")}>
           <CardHeader className="flex shrink-0 flex-row items-center justify-between space-y-0 border-b border-border/60 py-3">
             <CardTitle className="text-sm">{search ? "Search results" : "All customers"}</CardTitle>
             <span className="text-xs text-muted-foreground">{customers.length}</span>
@@ -166,10 +167,19 @@ export default function CustomersPage() {
         </Card>
 
         {/* Selected customer history */}
-        <Card className="flex h-[50vh] flex-1 flex-col overflow-hidden lg:h-auto lg:min-h-0">
+        <Card className={cn("flex-1 flex-col overflow-hidden lg:flex lg:h-auto lg:min-h-0", selected ? "flex h-[60vh]" : "hidden")}>
           <CardHeader className="shrink-0 border-b border-border/60 py-3">
             {selected ? (
               <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="-ml-2 h-9 w-9 shrink-0 lg:hidden"
+                  onClick={() => setSelected(null)}
+                  aria-label="Back to customers"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </Button>
                 <CardTitle className="text-base">{selected.name}</CardTitle>
                 {selected.phone && (
                   <span className="inline-flex items-center gap-1 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">

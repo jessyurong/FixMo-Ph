@@ -309,6 +309,38 @@ export default function ReportsPage() {
           </div>
           <Card>
             <CardContent className="p-0">
+              {/* Mobile card list */}
+              <div className="divide-y divide-border/60 sm:hidden">
+                {(monthly.technicianBreakdown ?? []).map((tech) => (
+                  <div key={tech.technicianId} className="p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate text-sm font-semibold">{tech.name}</p>
+                      <Badge variant="secondary" className="shrink-0">{tech.jobs} jobs</Badge>
+                    </div>
+                    <div className="mt-2 grid grid-cols-2 gap-2 rounded-lg bg-muted/30 px-3 py-2 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Sales</p>
+                        <p className="mt-0.5 font-semibold tabular-nums">{formatCurrency(tech.sales)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Profit</p>
+                        <p className="mt-0.5 font-semibold tabular-nums text-success">{formatCurrency(tech.profit)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Cash</p>
+                        <p className="mt-0.5 font-medium tabular-nums text-warning">{tech.cashJobs}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">GCash</p>
+                        <p className="mt-0.5 font-medium tabular-nums text-info">{tech.gcashJobs}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden sm:block">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -333,6 +365,7 @@ export default function ReportsPage() {
                   ))}
                 </TableBody>
               </Table>
+              </div>
             </CardContent>
           </Card>
         </div>

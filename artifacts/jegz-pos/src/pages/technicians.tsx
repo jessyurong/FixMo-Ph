@@ -14,6 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Plus, Trash2, UserCircle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
@@ -73,6 +74,53 @@ export default function TechniciansPage() {
           <CardTitle className="text-base">Team Roster</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
+          {/* Mobile card list */}
+          <div className="divide-y divide-border/60 sm:hidden">
+            {isLoading ? (
+              Array.from({ length: 4 }).map((_, i) => (
+                <div key={i} className="flex items-center gap-3 p-4">
+                  <Skeleton className="h-10 w-10 rounded-full" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-1/2" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                </div>
+              ))
+            ) : technicians.length === 0 ? (
+              <EmptyState
+                icon={UserCircle}
+                title="No technicians yet"
+                description="Add technicians to assign repairs and track completed jobs."
+              />
+            ) : (
+              technicians.map((tech) => (
+                <div key={tech.id} className="flex items-center gap-3 p-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <UserCircle className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{tech.name}</p>
+                    <p className="truncate text-xs text-muted-foreground">{tech.role || "No specialty set"}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {tech.jobsDone} jobs · {formatCurrency(tech.totalSales ?? 0)} sales
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-10 w-10 shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    aria-label={`Remove ${tech.name}`}
+                    onClick={() => setDeleteTarget({ id: tech.id, name: tech.name })}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden sm:block">
           <Table>
             <TableHeader>
               <TableRow>
@@ -119,6 +167,7 @@ export default function TechniciansPage() {
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
 

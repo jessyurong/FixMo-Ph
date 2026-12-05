@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Edit, Trash2, Wrench, ImagePlus, X } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { fileToResizedImageDataUrl, ITEM_IMAGE_ACCEPT_ATTR } from "@/lib/image-utils";
@@ -264,7 +265,79 @@ export default function ServicesPage() {
           </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto">
+          {/* Mobile card list */}
+          {isLoading ? (
+            <div className="divide-y divide-border/60 sm:hidden">
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="space-y-3 p-4">
+                  <div className="flex gap-3">
+                    <Skeleton className="h-12 w-12 rounded-lg" />
+                    <div className="flex-1 space-y-2">
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-3 w-1/3" />
+                    </div>
+                  </div>
+                  <Skeleton className="h-12 w-full rounded-lg" />
+                </div>
+              ))}
+            </div>
+          ) : filtered.length === 0 ? (
+            <div className="sm:hidden">
+              <EmptyState
+                icon={Wrench}
+                title="No services match your filters"
+                description="Try clearing your search or changing the category/status filter."
+                action={search ? <Button variant="outline" size="sm" onClick={() => setSearch("")}>Clear search</Button> : undefined}
+              />
+            </div>
+          ) : (
+            <div className="divide-y divide-border/60 sm:hidden">
+              {filtered.map((service) => {
+                const active = service.active !== false;
+                const cost = typeof service.cost === "number" ? service.cost : 0;
+                const profit = Math.max(0, (service.price || 0) - cost);
+                return (
+                  <div key={service.id} className={cn("p-4", !active && "opacity-55")}>
+                    <div className="flex items-start gap-3">
+                      <ItemThumb src={service.image} kind="service" alt={service.name} className="h-12 w-12" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{service.name}</p>
+                        <p className="truncate text-xs text-muted-foreground">{service.category || "Uncategorized"}</p>
+                        <div className="mt-1.5">
+                          <ActiveStatusBadge active={active} />
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center">
+                        <Button variant="ghost" size="icon" className="h-10 w-10" aria-label={`Edit ${service.name}`} onClick={() => openEdit(service)}>
+                          <Edit className="h-4 w-4" />
+                        </Button>
+                        <Button variant="ghost" size="icon" className="h-10 w-10 text-muted-foreground hover:bg-destructive/10 hover:text-destructive" aria-label={`Delete ${service.name}`} onClick={() => handleDelete(service)}>
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="mt-3 grid grid-cols-3 gap-2 rounded-lg bg-muted/30 px-3 py-2 text-xs">
+                      <div>
+                        <p className="text-muted-foreground">Labor</p>
+                        <p className="mt-0.5 font-semibold tabular-nums">{formatCurrency(service.price || 0)}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Cost</p>
+                        <p className="mt-0.5 font-medium tabular-nums">{cost > 0 ? formatCurrency(cost) : "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Profit</p>
+                        <p className="mt-0.5 font-medium tabular-nums text-success">{formatCurrency(profit)}</p>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto sm:block">
             <Table>
               <TableHeader>
                 <TableRow>

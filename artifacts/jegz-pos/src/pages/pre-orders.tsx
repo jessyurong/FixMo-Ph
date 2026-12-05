@@ -342,7 +342,7 @@ export default function PreOrdersPage() {
 
       {/* DETAIL DIALOG */}
       <Dialog open={!!detail} onOpenChange={(open) => !open && setDetailId(null)}>
-        <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{detail?.preOrderNumber || "Pre-order details"}</DialogTitle>
             <DialogDescription>
